@@ -32,6 +32,10 @@ pub enum Behavior<'a> {
     Jne(u8),
     BlockOpen,
     BlockClose,
+
+    ThenPlus,
+    ThenBar,
+
     Label(u8),
     End,
     Danger(DeltaPosition),
@@ -40,6 +44,7 @@ pub enum Behavior<'a> {
     Friendly(DeltaPosition),
     PieceOn((&'a str, DeltaPosition)),
     ColorOn((&'a str, DeltaPosition)),
+    PlaceMove((&'a str, DeltaPosition)),
     SetState((&'a str, u8)),
     IfState((&'a str, u8)),
     Transition(&'a str),
@@ -54,9 +59,6 @@ pub enum Behavior<'a> {
 
     WriteAnchor(u8),
     ReadAnchor(u8),
-
-    // Movr((&'a str, u8)),
-    // Movl((&'a str, u8)),
 
     AbsoulteX(u8),
     AbsoulteY(u8),
@@ -90,6 +92,10 @@ impl<'a> Behavior<'a> {
             return Behavior::BlockClose;
         } else if fragment.starts_with("{") {
             return Behavior::BlockOpen;
+        } else if fragment.starts_with("+") {
+            return Behavior::ThenPlus;
+        } else if fragment.starts_with("|") {
+            return Behavior::ThenBar;
         }
         let fs1 = fragment.split_once('(');
         if fs1.is_none() {
@@ -216,8 +222,38 @@ impl<'a> Behavior<'a> {
                     .map(|s| s.parse::<u8>().unwrap_or(0))
                     .unwrap_or(0),
             ));
+        // } else if cmd == "movl" {
+        //     return Behavior::Movl((
+        //         params_vec.get(0).unwrap_or(&""),
+        //         params_vec
+        //             .get(1)
+        //             .map(|s| s.parse::<u8>().unwrap_or(0))
+        //             .unwrap_or(0),
+        //     ));
+        // } else if cmd == "movr" {
+        //     return Behavior::Movr((
+        //         params_vec.get(0).unwrap_or(&""),
+        //         params_vec
+        //             .get(1)
+        //             .map(|s| s.parse::<u8>().unwrap_or(0))
+        //             .unwrap_or(0),
+        //     ));
         } else if cmd == "piece-on" {
             return Behavior::PieceOn((
+                params_vec.get(0).unwrap_or(&""),
+                (
+                    params_vec
+                        .get(1)
+                        .map(|s| s.parse::<i8>().unwrap_or(0))
+                        .unwrap_or(0),
+                    params_vec
+                        .get(2)
+                        .map(|s| s.parse::<i8>().unwrap_or(0))
+                        .unwrap_or(0),
+                ),
+            ));
+        } else if cmd == "place-move" {
+            return Behavior::PlaceMove((
                 params_vec.get(0).unwrap_or(&""),
                 (
                     params_vec
@@ -579,6 +615,9 @@ impl<'a> Behavior<'a> {
             Behavior::AbsoulteY(y) => Behavior::AbsoulteY(Behavior::reflect_abs_vector(&(0, *y), turn).1),
             Behavior::PieceOn((piece, delta)) => {
                 Behavior::PieceOn((piece, Behavior::reflect_turn_vector(delta, turn)))
+            }
+            Behavior::PlaceMove((piece, delta)) => {
+                Behavior::PlaceMove((piece, Behavior::reflect_turn_vector(delta, turn)))
             }
             _ => self.clone(),
         }

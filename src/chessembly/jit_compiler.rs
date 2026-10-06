@@ -41,12 +41,17 @@ pub struct JitContext<'a, const MACHO: bool, const IMPRISONED: bool, const SIZE:
     pub take_stack_rows: [u64; 32],            // offset 1064 (ends at 1320)
     pub take_stack_has_value: [u64; 32],       // offset 1320 (ends at 1576)
     pub take_stack_len: u64,                   // offset 1576
+
+    pub multiple_stack_cols: [u64; 32],            // offset 808 (ends at 1064)
+    pub multiple_stack_rows: [u64; 32],            // offset 1064 (ends at 1320)
+    pub multiple_stack_has_value: [u64; 32],       // offset 1320 (ends at 1576)
+    pub multiple_stack_len: u64,                   // offset 1576
     
     pub states: [u64; 32],                     // offset 1584 (ends at 1840)
     pub states_len: u64,                       // offset 1840
 
     pub check_danger: bool,
-    
+
     pub transition_ptr: *const u8,             // offset 1848 (Thin pointer로 변경하여 컴파일 에러 예방)
     pub transition_len: u64,                   // offset 1856
     
@@ -79,6 +84,12 @@ impl<'a, const MACHO: bool, const IMPRISONED: bool, const SIZE: usize> JitContex
             take_stack_rows: [0; 32],
             take_stack_has_value: [0; 32],
             take_stack_len: 1,
+            
+            multiple_stack_cols: [0; 32],
+            multiple_stack_rows: [0; 32],
+            multiple_stack_has_value: [0; 32],
+            multiple_stack_len: 1,
+
             states,
             states_len: 1,
             check_danger,
@@ -107,6 +118,17 @@ impl<'a, const MACHO: bool, const IMPRISONED: bool, const SIZE: usize> JitContex
             self.states[(self.states_len - 1) as usize] == 1
         } else {
             true
+        }
+    }
+    
+    fn get_transition(&self) -> Option<&'a str> {
+        if !self.transition_ptr.is_null() {
+            let tr_slice = unsafe {
+                std::slice::from_raw_parts(self.transition_ptr, self.transition_len as usize)
+            };
+            std::str::from_utf8(tr_slice).ok()
+        } else {
+            None
         }
     }
 
@@ -263,7 +285,7 @@ impl ChessemblyJitCompiler {
         self.emit(&[0x48, 0x83, 0xc4, 0x08]);
     }
 
-    fn emit_call_piece_on<'a>(&mut self, func_ptr: usize, name: &'a str, dx: i8, dy: i8) {
+    fn emit_call_4_args<'a>(&mut self, func_ptr: usize, name: &'a str, dx: i8, dy: i8) {
         let name_ptr = name.as_ptr() as u64;
         let name_len = name.len() as u64;
         
@@ -372,8 +394,7 @@ impl ChessemblyJitCompiler {
 
                 | Behavior::BlockClose // ??
             );
-
-
+            
             if !is_control_expr {
                 // Call rust_helper_should_skip
                 self.emit_call_native(rust_helper_should_skip::<MACHO, IMPRISONED, SIZE> as usize);
@@ -421,6 +442,10 @@ impl ChessemblyJitCompiler {
                 Behavior::CornerBottomLeft((dx, dy)) => self.emit_call_3_args(jit_helper_corner_bottom_left::<MACHO, IMPRISONED, SIZE> as usize, *dx, *dy),
                 Behavior::CornerBottomRight((dx, dy)) => self.emit_call_3_args(jit_helper_corner_bottom_right::<MACHO, IMPRISONED, SIZE> as usize, *dx, *dy),
                 
+                Behavior::Check => {
+                    self.emit_call_native(jit_helper_check::<MACHO, IMPRISONED, SIZE> as usize);
+                }
+
                 Behavior::ColorOn((color_name, (dx, dy))) => {
                     if color_name == &"white" {
                         self.emit_call_3_args(jit_helper_color_on_white::<MACHO, IMPRISONED, SIZE> as usize, *dx, *dy);
@@ -451,7 +476,10 @@ impl ChessemblyJitCompiler {
                     }
                 }
                 Behavior::PieceOn((name, (dx, dy))) => {
-                    self.emit_call_piece_on(jit_helper_piece_on::<MACHO, IMPRISONED, SIZE> as usize, name, *dx, *dy);
+                    self.emit_call_4_args(jit_helper_piece_on::<MACHO, IMPRISONED, SIZE> as usize, name, *dx, *dy);
+                }
+                Behavior::PlaceMove((name, (dx, dy))) => {
+                    self.emit_call_4_args(jit_helper_place_move::<MACHO, IMPRISONED, SIZE> as usize, name, *dx, *dy);
                 }
                 Behavior::Not => {
                     self.emit_call_native(jit_helper_not::<MACHO, IMPRISONED, SIZE> as usize);

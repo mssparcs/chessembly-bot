@@ -150,7 +150,7 @@ enum WallCollision {
 pub struct MoveGen {}
 
 impl MoveGen {
-    pub fn get_all_moves<'a, const MACHO: bool, const IMPRISONED: bool, const SIZE: usize>(board: &mut Board<'a, MACHO, IMPRISONED, SIZE>, turn: Color, check_danger: bool) -> Vec<ChessMove<'a>> {
+    pub fn get_all_moves<'a, const MACHO: bool, const IMPRISONED: bool, const SIZE: usize>(board: &Board<'a, MACHO, IMPRISONED, SIZE>, turn: Color, check_danger: bool) -> Vec<ChessMove<'a>> {
         let mut ret = Vec::new();
         for j in 0..board.get_height() {
             for i in 0..board.get_width() {
@@ -174,7 +174,7 @@ impl MoveGen {
         ret
     }
 
-    pub fn has_any_moves<'a, const MACHO: bool, const IMPRISONED: bool, const SIZE: usize>(board: &mut Board<'a, MACHO, IMPRISONED, SIZE>, turn: Color, check_danger: bool) -> bool {
+    pub fn has_any_moves<'a, const MACHO: bool, const IMPRISONED: bool, const SIZE: usize>(board: &Board<'a, MACHO, IMPRISONED, SIZE>, turn: Color, check_danger: bool) -> bool {
         for j in 0..board.get_height() {
             for i in 0..board.get_width() {
                 if board.color_on(&(i as u8, j as u8)) == Some(turn) {
@@ -202,12 +202,12 @@ impl MoveGen {
     }
 
     #[inline]
-    pub fn new_legal<'a, const MACHO: bool, const IMPRISONED: bool, const SIZE: usize>(board: &mut Board<'a, MACHO, IMPRISONED, SIZE>) -> Vec<ChessMove<'a>> {
+    pub fn new_legal<'a, const MACHO: bool, const IMPRISONED: bool, const SIZE: usize>(board: &Board<'a, MACHO, IMPRISONED, SIZE>) -> Vec<ChessMove<'a>> {
         MoveGen::get_all_moves::<MACHO, IMPRISONED, SIZE>(board, board.side_to_move(), true)
     }
 
     #[inline]
-    pub fn get_danger_zones<const MACHO: bool, const IMPRISONED: bool, const SIZE: usize>(board: &mut Board<MACHO, IMPRISONED, SIZE>, enemy: Color) -> Vec<Position> {
+    pub fn get_danger_zones<const MACHO: bool, const IMPRISONED: bool, const SIZE: usize>(board: &Board<MACHO, IMPRISONED, SIZE>, enemy: Color) -> Vec<Position> {
         let mut ret = Vec::new();
         let all_moves = MoveGen::get_all_moves::<MACHO, IMPRISONED, SIZE>(board, enemy, false);
         for node in all_moves {
@@ -238,7 +238,7 @@ impl MoveGen {
         ret
     }
 
-    pub fn get_danger_zones_bit<const MACHO: bool, const IMPRISONED: bool, const SIZE: usize>(board: &mut Board<MACHO, IMPRISONED, SIZE>, enemy: Color) -> u64 {
+    pub fn get_danger_zones_bit<const MACHO: bool, const IMPRISONED: bool, const SIZE: usize>(board: &Board<MACHO, IMPRISONED, SIZE>, enemy: Color) -> u64 {
         let mut ret: u64 = 0;
         let all_moves = MoveGen::get_all_moves::<MACHO, IMPRISONED, SIZE>(board, enemy, false);
         for node in all_moves {
@@ -350,7 +350,7 @@ impl ChessemblyCompiled {
                         let jp2 = chain_str.ceil_char_boundary(jp1 + 1);
                         if chain_str[jp1..jp2]
                             .chars()
-                            .all(|c| char::is_alphabetic(c) || c == '{' || c == '}')
+                            .all(|c| char::is_alphabetic(c) || c == '{' || c == '}' || c == '+' || c == '|')
                         {
                             if chain_str[i..j].trim().len() > 0 {
                                 chain.push(Behavior::from_str(&chain_str[i..j].trim()));
@@ -500,7 +500,7 @@ impl ChessemblyCompiled {
 
     pub fn generate_moves<'a, const MACHO: bool, const IMPRISONED: bool, const SIZE: usize>(
         &self,
-        board: &mut Board<'a, MACHO, IMPRISONED, SIZE>,
+        board: &Board<'a, MACHO, IMPRISONED, SIZE>,
         position: &Position,
         check_danger: bool,
     ) -> Result<Vec<ChessMove<'a>>, ()> {
@@ -569,7 +569,7 @@ impl ChessemblyCompiled {
         }
     }
 
-    pub fn get_moves<'a, const MACHO: bool, const IMPRISONED: bool, const SIZE: usize>(&self, board: &mut Board<'a, MACHO, IMPRISONED, SIZE>, position: &Position, check_danger: bool) -> Vec<ChessMove<'a>> {
+    pub fn get_moves<'a, const MACHO: bool, const IMPRISONED: bool, const SIZE: usize>(&self, board: &Board<'a, MACHO, IMPRISONED, SIZE>, position: &Position, check_danger: bool) -> Vec<ChessMove<'a>> {
         let piece_on = board.piece_on(position);
         let Some(piece) = piece_on else {
             return Vec::new()
