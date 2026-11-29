@@ -354,8 +354,14 @@ impl<'a> ChessemblyCompiled<'a> {
     }
 
     pub fn is_danger<const MACHO: bool, const IMPRISONED: bool, const SIZE: usize>(&self, board: &mut Board<MACHO, IMPRISONED, SIZE>, position: &Position, color: Color) -> bool {
-        let danger_zones = MoveGen::get_danger_zones_bit::<MACHO, IMPRISONED, SIZE>(board, color);
-        ChessemblyCompiled::is_danger_bit(danger_zones, position.0, position.1)
+        if SIZE <= 8 {
+            let danger_zones = MoveGen::get_danger_zones_bit::<MACHO, IMPRISONED, SIZE>(board, color);
+            ChessemblyCompiled::is_danger_bit(danger_zones, position.0, position.1)
+        }
+        else {
+            let danger_zones = MoveGen::get_danger_zones::<MACHO, IMPRISONED, SIZE>(board, color);
+            danger_zones.iter().any(|x| x == position)
+        }
     }
 
     pub fn is_danger_bit(danger_zones_bit: u64, x: u8, y: u8) -> bool {
@@ -366,7 +372,7 @@ impl<'a> ChessemblyCompiled<'a> {
         let danger_zones = MoveGen::get_danger_zones::<MACHO, IMPRISONED, SIZE>(board, color);
         danger_zones
             .iter()
-            .any(|x| board.piece_on(x) == Some("king"))
+            .any(|x| board.is_royal(x))
     }
 
     pub fn is_check_dbg<const MACHO: bool, const IMPRISONED: bool, const SIZE: usize>(&self, board: &mut Board<MACHO, IMPRISONED, SIZE>, color: Color) -> bool {
@@ -401,7 +407,7 @@ impl<'a> ChessemblyCompiled<'a> {
         }
         let ret = danger_zones
             .iter()
-            .any(|x| board.piece_on(x) == Some("king"));
+            .any(|x| board.is_royal(x));
 
         if ret {
             println!("==================> Check!")
