@@ -47,7 +47,12 @@ pub mod heuristics {
             "amazon" => 1_300,
             "chancellor" => 900,
 
-            _        => 500,
+            _ => if piece.starts_with("king") {
+                20_000
+            }
+            else {
+                500
+            }
         }
     }
 

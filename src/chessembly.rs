@@ -75,7 +75,9 @@ pub enum MoveType {
     TakeJump,
     Catch,
     Shift,
-    Castling
+    Castling,
+    PlaceMove,
+    PlaceStay
 
     // Void, Pause, Block
 }

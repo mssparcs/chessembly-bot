@@ -159,8 +159,7 @@ pub mod game_logic {
         fn find_king(&self, color: Color) -> Option<(u8, u8)> {
             for x in 0..8u8 {
                 for y in 0..8u8 {
-                    if self.piece_on(&(x, y)) == Some("king")
-                        && self.color_on(&(x, y)) == Some(color)
+                    if self.is_royal(&(x, y)) && self.color_on(&(x, y)) == Some(color)
                     {
                         return Some((x, y));
                     }
@@ -284,7 +283,7 @@ pub mod game_logic {
                     let (px, py) = (sx + dx, sy + dy);
                     if px >= 0 && px < 8 && py >= 0 && py < 8 {
                         let pos = (px as u8, py as u8);
-                        if self.piece_on(&pos) == Some("king") && self.color_on(&pos) == Some(color) {
+                        if self.is_royal(&pos) && self.color_on(&pos) == Some(color) {
                             result.push((20_000, pos));
                         }
                     }

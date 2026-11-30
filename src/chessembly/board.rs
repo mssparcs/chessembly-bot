@@ -383,6 +383,23 @@ impl<'a, const MACHO: bool, const IMPRISONED: bool, const SIZE: usize> Board<'a,
     }
 
     #[inline]
+    pub fn is_royal(&self, position: &Position) -> bool {
+        if position.0 > (SIZE as u8) - 1 || position.1 > (SIZE as u8) - 1 {
+            return false
+        } else if let PieceSpan::Piece(piece) =
+            &self.board[position.1 as usize][position.0 as usize]
+        {
+            if piece.piece_type.len() < 4 {
+                return false;
+            }
+            else {
+                return piece.piece_type.starts_with("king");
+            }
+        }
+        false
+    }
+    
+    #[inline]
     pub const fn color_on(&self, position: &Position) -> Option<Color> {
         if position.0 > (SIZE as u8) - 1 || position.1 > (SIZE as u8) - 1 {
             return None;

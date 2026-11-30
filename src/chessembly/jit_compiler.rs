@@ -397,7 +397,7 @@ impl ChessemblyJitCompiler {
             
             if !is_control_expr {
                 // Call rust_helper_should_skip
-                self.emit_call_native(rust_helper_should_skip::<MACHO, IMPRISONED, SIZE> as usize);
+                self.emit_call_native(rust_helper_should_skip::<MACHO, IMPRISONED, SIZE> as *const() as usize);
                 self.emit(&[0x84, 0xc0]); // test al, al
                 
                 let close_target_id = if let Some(close_idx) = block_close_targets[i] {
@@ -417,84 +417,87 @@ impl ChessemblyJitCompiler {
 
             // 개별 Opcode 컴파일 기계어 빌딩
             match inst {
-                Behavior::Move((dx, dy)) => self.emit_call_3_args(jit_helper_move::<MACHO, IMPRISONED, SIZE> as usize, *dx, *dy),
-                Behavior::Take((dx, dy)) => self.emit_call_3_args(jit_helper_take::<MACHO, IMPRISONED, SIZE> as usize, *dx, *dy),
-                Behavior::TakeMove((dx, dy)) => self.emit_call_3_args(jit_helper_take_move::<MACHO, IMPRISONED, SIZE> as usize, *dx, *dy),
-                Behavior::Shift((dx, dy)) => self.emit_call_3_args(jit_helper_shift::<MACHO, IMPRISONED, SIZE> as usize, *dx, *dy),
-                Behavior::Jump((dx, dy)) => self.emit_call_3_args(jit_helper_jump::<MACHO, IMPRISONED, SIZE> as usize, *dx, *dy),
-                Behavior::Catch((dx, dy)) => self.emit_call_3_args(jit_helper_catch::<MACHO, IMPRISONED, SIZE> as usize, *dx, *dy),
-                Behavior::Peek((dx, dy)) => self.emit_call_3_args(jit_helper_peek::<MACHO, IMPRISONED, SIZE> as usize, *dx, *dy),
-                Behavior::Observe((dx, dy)) => self.emit_call_3_args(jit_helper_observe::<MACHO, IMPRISONED, SIZE> as usize, *dx, *dy),
+                Behavior::Move((dx, dy)) => self.emit_call_3_args(jit_helper_move::<MACHO, IMPRISONED, SIZE> as *const() as usize, *dx, *dy),
+                Behavior::Take((dx, dy)) => self.emit_call_3_args(jit_helper_take::<MACHO, IMPRISONED, SIZE> as *const() as usize, *dx, *dy),
+                Behavior::TakeMove((dx, dy)) => self.emit_call_3_args(jit_helper_take_move::<MACHO, IMPRISONED, SIZE> as *const() as usize, *dx, *dy),
+                Behavior::Shift((dx, dy)) => self.emit_call_3_args(jit_helper_shift::<MACHO, IMPRISONED, SIZE> as *const() as usize, *dx, *dy),
+                Behavior::Jump((dx, dy)) => self.emit_call_3_args(jit_helper_jump::<MACHO, IMPRISONED, SIZE> as *const() as usize, *dx, *dy),
+                Behavior::Catch((dx, dy)) => self.emit_call_3_args(jit_helper_catch::<MACHO, IMPRISONED, SIZE> as *const() as usize, *dx, *dy),
+                Behavior::Peek((dx, dy)) => self.emit_call_3_args(jit_helper_peek::<MACHO, IMPRISONED, SIZE> as *const() as usize, *dx, *dy),
+                Behavior::Observe((dx, dy)) => self.emit_call_3_args(jit_helper_observe::<MACHO, IMPRISONED, SIZE> as *const() as usize, *dx, *dy),
 
-                Behavior::Anchor((dx, dy)) => self.emit_call_3_args(jit_helper_anchor::<MACHO, IMPRISONED, SIZE> as usize, *dx, *dy),
-                Behavior::Absoulte((dx, dy)) => self.emit_call_3_args(jit_helper_absolute::<MACHO, IMPRISONED, SIZE> as usize, *dx as i8, *dy as i8),
+                Behavior::Anchor((dx, dy)) => self.emit_call_3_args(jit_helper_anchor::<MACHO, IMPRISONED, SIZE> as *const() as usize, *dx, *dy),
+                Behavior::Absoulte((dx, dy)) => self.emit_call_3_args(jit_helper_absolute::<MACHO, IMPRISONED, SIZE> as *const() as usize, *dx as i8, *dy as i8),
                 
-                Behavior::Bound((dx, dy)) => self.emit_call_3_args(jit_helper_bound::<MACHO, IMPRISONED, SIZE> as usize, *dx, *dy),
-                Behavior::Edge((dx, dy)) => self.emit_call_3_args(jit_helper_edge::<MACHO, IMPRISONED, SIZE> as usize, *dx, *dy),
-                Behavior::Corner((dx, dy)) => self.emit_call_3_args(jit_helper_corner::<MACHO, IMPRISONED, SIZE> as usize, *dx, *dy),
+                Behavior::Bound((dx, dy)) => self.emit_call_3_args(jit_helper_bound::<MACHO, IMPRISONED, SIZE> as *const() as usize, *dx, *dy),
+                Behavior::Edge((dx, dy)) => self.emit_call_3_args(jit_helper_edge::<MACHO, IMPRISONED, SIZE> as *const() as usize, *dx, *dy),
+                Behavior::Corner((dx, dy)) => self.emit_call_3_args(jit_helper_corner::<MACHO, IMPRISONED, SIZE> as *const() as usize, *dx, *dy),
 
-                Behavior::EdgeTop((dx, dy)) => self.emit_call_3_args(jit_helper_edge_top::<MACHO, IMPRISONED, SIZE> as usize, *dx, *dy),
-                Behavior::EdgeBottom((dx, dy)) => self.emit_call_3_args(jit_helper_edge_bottom::<MACHO, IMPRISONED, SIZE> as usize, *dx, *dy),
-                Behavior::EdgeLeft((dx, dy)) => self.emit_call_3_args(jit_helper_edge_left::<MACHO, IMPRISONED, SIZE> as usize, *dx, *dy),
-                Behavior::EdgeRight((dx, dy)) => self.emit_call_3_args(jit_helper_edge_right::<MACHO, IMPRISONED, SIZE> as usize, *dx, *dy),
-                Behavior::CornerTopLeft((dx, dy)) => self.emit_call_3_args(jit_helper_corner_top_left::<MACHO, IMPRISONED, SIZE> as usize, *dx, *dy),
-                Behavior::CornerTopRight((dx, dy)) => self.emit_call_3_args(jit_helper_corner_top_right::<MACHO, IMPRISONED, SIZE> as usize, *dx, *dy),
-                Behavior::CornerBottomLeft((dx, dy)) => self.emit_call_3_args(jit_helper_corner_bottom_left::<MACHO, IMPRISONED, SIZE> as usize, *dx, *dy),
-                Behavior::CornerBottomRight((dx, dy)) => self.emit_call_3_args(jit_helper_corner_bottom_right::<MACHO, IMPRISONED, SIZE> as usize, *dx, *dy),
+                Behavior::EdgeTop((dx, dy)) => self.emit_call_3_args(jit_helper_edge_top::<MACHO, IMPRISONED, SIZE> as *const() as usize, *dx, *dy),
+                Behavior::EdgeBottom((dx, dy)) => self.emit_call_3_args(jit_helper_edge_bottom::<MACHO, IMPRISONED, SIZE> as *const() as usize, *dx, *dy),
+                Behavior::EdgeLeft((dx, dy)) => self.emit_call_3_args(jit_helper_edge_left::<MACHO, IMPRISONED, SIZE> as *const() as usize, *dx, *dy),
+                Behavior::EdgeRight((dx, dy)) => self.emit_call_3_args(jit_helper_edge_right::<MACHO, IMPRISONED, SIZE> as *const() as usize, *dx, *dy),
+                Behavior::CornerTopLeft((dx, dy)) => self.emit_call_3_args(jit_helper_corner_top_left::<MACHO, IMPRISONED, SIZE> as *const() as usize, *dx, *dy),
+                Behavior::CornerTopRight((dx, dy)) => self.emit_call_3_args(jit_helper_corner_top_right::<MACHO, IMPRISONED, SIZE> as *const() as usize, *dx, *dy),
+                Behavior::CornerBottomLeft((dx, dy)) => self.emit_call_3_args(jit_helper_corner_bottom_left::<MACHO, IMPRISONED, SIZE> as *const() as usize, *dx, *dy),
+                Behavior::CornerBottomRight((dx, dy)) => self.emit_call_3_args(jit_helper_corner_bottom_right::<MACHO, IMPRISONED, SIZE> as *const() as usize, *dx, *dy),
                 
                 Behavior::Check => {
-                    self.emit_call_native(jit_helper_check::<MACHO, IMPRISONED, SIZE> as usize);
+                    self.emit_call_native(jit_helper_check::<MACHO, IMPRISONED, SIZE> as *const() as usize);
                 }
 
                 Behavior::ColorOn((color_name, (dx, dy))) => {
                     if color_name == &"white" {
-                        self.emit_call_3_args(jit_helper_color_on_white::<MACHO, IMPRISONED, SIZE> as usize, *dx, *dy);
+                        self.emit_call_3_args(jit_helper_color_on_white::<MACHO, IMPRISONED, SIZE> as *const() as usize, *dx, *dy);
                     }
                     else {
-                        self.emit_call_3_args(jit_helper_color_on_black::<MACHO, IMPRISONED, SIZE> as usize, *dx, *dy);
+                        self.emit_call_3_args(jit_helper_color_on_black::<MACHO, IMPRISONED, SIZE> as *const() as usize, *dx, *dy);
                     }
                 }
-                Behavior::Friendly((dx, dy)) => self.emit_call_3_args(jit_helper_is_friendly::<MACHO, IMPRISONED, SIZE> as usize, *dx, *dy),
-                Behavior::Enemy((dx, dy)) => self.emit_call_3_args(jit_helper_is_enemy::<MACHO, IMPRISONED, SIZE> as usize, *dx, *dy),
+                Behavior::Friendly((dx, dy)) => self.emit_call_3_args(jit_helper_is_friendly::<MACHO, IMPRISONED, SIZE> as *const() as usize, *dx, *dy),
+                Behavior::Enemy((dx, dy)) => self.emit_call_3_args(jit_helper_is_enemy::<MACHO, IMPRISONED, SIZE> as *const() as usize, *dx, *dy),
                 Behavior::Color(color_name) => {
                     if color_name == &"white" {
-                        self.emit_call_native(jit_helper_color_white::<MACHO, IMPRISONED, SIZE> as usize);
+                        self.emit_call_native(jit_helper_color_white::<MACHO, IMPRISONED, SIZE> as *const() as usize);
                     }
                     else {
-                        self.emit_call_native(jit_helper_color_black::<MACHO, IMPRISONED, SIZE> as usize);
+                        self.emit_call_native(jit_helper_color_black::<MACHO, IMPRISONED, SIZE> as *const() as usize);
                     }
                 }
                 Behavior::Piece(name) => {
-                    self.emit_call_string_helper(jit_helper_piece::<MACHO, IMPRISONED, SIZE> as usize, name);
+                    self.emit_call_string_helper(jit_helper_piece::<MACHO, IMPRISONED, SIZE> as *const() as usize, name);
                 }
                 Behavior::Transition(name) => {
                     if name.len() == 0 {
-                        self.emit_call_native(jit_helper_transition_erase::<MACHO, IMPRISONED, SIZE> as usize);
+                        self.emit_call_native(jit_helper_transition_erase::<MACHO, IMPRISONED, SIZE> as *const() as usize);
                     }
                     else {
-                        self.emit_call_string_helper(jit_helper_transition::<MACHO, IMPRISONED, SIZE> as usize, name);
+                        self.emit_call_string_helper(jit_helper_transition::<MACHO, IMPRISONED, SIZE> as *const() as usize, name);
                     }
                 }
                 Behavior::PieceOn((name, (dx, dy))) => {
-                    self.emit_call_4_args(jit_helper_piece_on::<MACHO, IMPRISONED, SIZE> as usize, name, *dx, *dy);
+                    self.emit_call_4_args(jit_helper_piece_on::<MACHO, IMPRISONED, SIZE> as *const() as usize, name, *dx, *dy);
                 }
                 Behavior::PlaceMove((name, (dx, dy))) => {
-                    self.emit_call_4_args(jit_helper_place_move::<MACHO, IMPRISONED, SIZE> as usize, name, *dx, *dy);
+                    self.emit_call_4_args(jit_helper_place_move::<MACHO, IMPRISONED, SIZE> as *const() as usize, name, *dx, *dy);
+                }
+                Behavior::PlaceStay((name, (dx, dy))) => {
+                    self.emit_call_4_args(jit_helper_place_stay::<MACHO, IMPRISONED, SIZE> as *const() as usize, name, *dx, *dy);
                 }
                 Behavior::Not => {
-                    self.emit_call_native(jit_helper_not::<MACHO, IMPRISONED, SIZE> as usize);
+                    self.emit_call_native(jit_helper_not::<MACHO, IMPRISONED, SIZE> as *const() as usize);
                 }
                 Behavior::BlockOpen => {
                     let close_idx = block_close_targets[i].unwrap_or(chain.len()) as u64;
-                    self.emit_call_block_open(jit_helper_block_open::<MACHO, IMPRISONED, SIZE> as usize, close_idx);
+                    self.emit_call_block_open(jit_helper_block_open::<MACHO, IMPRISONED, SIZE> as *const() as usize, close_idx);
                 }
                 Behavior::BlockClose => {
-                    self.emit_call_native(jit_helper_block_close::<MACHO, IMPRISONED, SIZE> as usize);
+                    self.emit_call_native(jit_helper_block_close::<MACHO, IMPRISONED, SIZE> as *const() as usize);
                 }
                 Behavior::Do => {
                     let next_is_while = if let Some(Behavior::While) = chain.get(i + 1) { true } else { false };
                     if !next_is_while {
-                        self.emit_call_native(rust_helper_do::<MACHO, IMPRISONED, SIZE> as usize);
+                        self.emit_call_native(rust_helper_do::<MACHO, IMPRISONED, SIZE> as *const() as usize);
                     }
                 }
                 Behavior::While => {
@@ -511,7 +514,7 @@ impl ChessemblyJitCompiler {
                         }
                     }
                     if let Some(do_idx) = do_index {
-                        self.emit_call_native(rust_helper_while_check::<MACHO, IMPRISONED, SIZE> as usize);
+                        self.emit_call_native(rust_helper_while_check::<MACHO, IMPRISONED, SIZE> as *const() as usize);
                         self.emit(&[0x84, 0xc0]); // test al, al
                         // jnz do_idx (Do 시작점으로 점프)
                         self.emit(&[0x0f, 0x85, 0x00, 0x00, 0x00, 0x00]);
@@ -521,14 +524,14 @@ impl ChessemblyJitCompiler {
                             target_label_id: do_idx as u32,
                         });
                     }
-                    self.emit_call_native(rust_helper_while_exit::<MACHO, IMPRISONED, SIZE> as usize);
+                    self.emit_call_native(rust_helper_while_exit::<MACHO, IMPRISONED, SIZE> as *const() as usize);
                 }
                 Behavior::Label(label_id) => {
                     // 유니크한 레이블 네임스페이스 매핑
                     self.label_offsets.insert(*label_id as u32 + 10000, self.code.len());
                 }
                 Behavior::Jmp(label_id) => {
-                    self.emit_call_native(rust_helper_jmp_check::<MACHO, IMPRISONED, SIZE> as usize);
+                    self.emit_call_native(rust_helper_jmp_check::<MACHO, IMPRISONED, SIZE> as *const() as usize);
                     self.emit(&[0x84, 0xc0]); // test al, al
                     // jnz target_label
                     self.emit(&[0x0f, 0x85, 0x00, 0x00, 0x00, 0x00]);
@@ -538,11 +541,11 @@ impl ChessemblyJitCompiler {
                         source_inst_offset: patch_offset,
                         target_label_id: *label_id as u32 + 10000,
                     });
-                    self.emit_call_native(rust_helper_jmp_reset::<MACHO, IMPRISONED, SIZE> as usize);
+                    self.emit_call_native(rust_helper_jmp_reset::<MACHO, IMPRISONED, SIZE> as *const() as usize);
                 }
                 Behavior::Jne(label_id) => {
-                    self.emit_call_native(jit_helper_not::<MACHO, IMPRISONED, SIZE> as usize);
-                    self.emit_call_native(rust_helper_jmp_check::<MACHO, IMPRISONED, SIZE> as usize);
+                    self.emit_call_native(jit_helper_not::<MACHO, IMPRISONED, SIZE> as *const() as usize);
+                    self.emit_call_native(rust_helper_jmp_check::<MACHO, IMPRISONED, SIZE> as *const() as usize);
                     self.emit(&[0x84, 0xc0]); // test al, al
                     // jnz target_label
                     self.emit(&[0x0f, 0x85, 0x00, 0x00, 0x00, 0x00]);
@@ -552,7 +555,7 @@ impl ChessemblyJitCompiler {
                         source_inst_offset: patch_offset,
                         target_label_id: *label_id as u32 + 10000,
                     });
-                    self.emit_call_native(rust_helper_jmp_reset::<MACHO, IMPRISONED, SIZE> as usize);
+                    self.emit_call_native(rust_helper_jmp_reset::<MACHO, IMPRISONED, SIZE> as *const() as usize);
                 }
                 Behavior::Repeat(n) => {
                     let target_idx = (i as isize - *n as isize) as u32;

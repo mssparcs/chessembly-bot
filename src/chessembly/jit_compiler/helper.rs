@@ -224,6 +224,7 @@ pub extern "C" fn jit_helper_move<'a, const MACHO: bool, const IMPRISONED: bool,
     } else {
         ctx.set_current_position(target_pos);
         push_single_node(ctx, MoveType::Move, target_pos, target_pos);
+        ctx.set_last_state(true);
     }
 }
 
@@ -306,6 +307,7 @@ pub extern "C" fn jit_helper_take_move<'a, const MACHO: bool, const IMPRISONED: 
     } else {
         ctx.set_current_position(target_pos);
         push_single_node(ctx, MoveType::TakeMove, target_pos, target_pos);
+        ctx.set_last_state(true);
     }
 }
 
@@ -332,6 +334,9 @@ pub extern "C" fn jit_helper_jump<'a, const MACHO: bool, const IMPRISONED: bool,
             let nx = cur.0 as i8 + dx * color_on_start.i8d();
             let ny = cur.1 as i8 - dy * color_on_start.i8d();
             if nx < 0 || nx >= SIZE as i8 || ny < 0 || ny >= SIZE as i8 {
+                ctx.set_last_state(false);
+            }
+            else {
                 let target_pos = (nx as u8, ny as u8);
                 let wc = wall_collision(&cur, &color_on_start.i8v2(dx, dy), board, color_on_start);
                 if wc == WallCollision::NoCollision && board.color_on(&target_pos).is_none() {
@@ -374,7 +379,7 @@ pub extern "C" fn jit_helper_place_move<'a, const MACHO: bool, const IMPRISONED:
     let ctx = unsafe { &mut *ctx_ptr };
     let board = unsafe { &*ctx.board };
     let color_on_start = board.color_on(&(ctx.start_pos_col as u8, ctx.start_pos_row as u8)).unwrap();
-    let name = unsafe { std::str::from_utf8(std::slice::from_raw_parts(name_ptr, name_len)).unwrap_or("") };
+    // let name = unsafe { std::str::from_utf8(std::slice::from_raw_parts(name_ptr, name_len)).unwrap_or("") };
     
     // 32비트 압축 정보로부터 dx, dy 부호 정밀 해석 복원
     let dx = (packed_delta & 0xFF) as i8;
@@ -385,76 +390,63 @@ pub extern "C" fn jit_helper_place_move<'a, const MACHO: bool, const IMPRISONED:
     let ny = current_pos.1 as i8 - dy * color_on_start.i8d();
 
     let target_pos = (nx as u8, ny as u8);
+    ctx.transition_ptr = name_ptr;
+    ctx.transition_len = name_len as u64;
+
     let wc = wall_collision(&current_pos, &color_on_start.i8v2(dx, dy), board, color_on_start);
     if wc != WallCollision::NoCollision {
         ctx.set_last_state(false);
         return;
     }
 
-    ctx.set_last_state(board.piece_on(&target_pos) == Some(name));
-
-
-    
-    let dt = ctx.get_transition().clone();
-    let wc = ChessemblyCompiled::move_anchor(
-        &mut stack.last_mut().unwrap().0,
-        &delta,
-        board,
-        piece_color,
-    );
-
-    if wc != WallCollision::NoCollision {
-        *states.last_mut().unwrap() = false;
-        rip += 1;
-        continue;
-    }
-    if is_friendly(
-        current_pos,
-        board,
-        piece_color,
-    ) {
-        ChessemblyCompiled::cancel_move_anchor(
-            &mut stack.last_mut().unwrap().0,
-            &delta,
-        );
-        *states.last_mut().unwrap() = false;
-    } else if ChessemblyCompiled::is_enemy(
-        &stack.last().unwrap().0,
-        board,
-        piece_color,
-    ) {
-        ChessemblyCompiled::cancel_move_anchor(
-            &mut stack.last_mut().unwrap().0,
-            &delta,
-        );
-        *states.last_mut().unwrap() = false;
+    if is_friendly(target_pos, board, color_on_start) {
+        ctx.set_last_state(false);
+    } else if is_enemy(target_pos, board, color_on_start) {
+        ctx.set_last_state(false);
     } else {
-        if piece_name.len() == 0 {
-            transition = None;
-        } else {
-            transition = Some(piece_name);
-        }
-        
-        ChessemblyCompiled::push_node(
-            &mut nodes,
-            &multiple_stack,
-            ChessMoveUnit {
-                from: self.get_position(&multiple_stack, position),
-                take: stack.last().unwrap().0,
-                move_to: stack.last().unwrap().0,
-                move_type: MoveType::PlaceMove,
-                state_change: state_change.clone().map(|x| {
-                    x.iter()
-                        .map(|(k, v)| (unsafe { k.as_ref().unwrap() }, *v))
-                        .collect()
-                }),
-                transition: transition.map(|x| unsafe { x.as_ref().unwrap() }),
-            },
-        );
-        
-        transition = dt;
+        ctx.set_current_position(target_pos);
+        push_single_node(ctx, MoveType::PlaceMove, target_pos, target_pos);
+        ctx.set_last_state(true);
     }
-    rip += 1;
+
+    // ctx.set_last_state(board.piece_on(&target_pos) == Some(name));
+}
+
+pub extern "C" fn jit_helper_place_stay<'a, const MACHO: bool, const IMPRISONED: bool, const SIZE: usize>(ctx_ptr: *mut JitContext<'a, MACHO, IMPRISONED, SIZE>, name_ptr: *const u8, name_len: usize, packed_delta: u64) {
+    let ctx = unsafe { &mut *ctx_ptr };
+    let board = unsafe { &*ctx.board };
+    let color_on_start = board.color_on(&(ctx.start_pos_col as u8, ctx.start_pos_row as u8)).unwrap();
+    // let name = unsafe { std::str::from_utf8(std::slice::from_raw_parts(name_ptr, name_len)).unwrap_or("") };
+    
+    // 32비트 압축 정보로부터 dx, dy 부호 정밀 해석 복원
+    let dx = (packed_delta & 0xFF) as i8;
+    let dy = ((packed_delta >> 8) & 0xFF) as i8;
+
+    let current_pos = ctx.current_position();
+    let nx = current_pos.0 as i8 + dx * color_on_start.i8d();
+    let ny = current_pos.1 as i8 - dy * color_on_start.i8d();
+
+    let target_pos = (nx as u8, ny as u8);
+    ctx.transition_ptr = name_ptr;
+    ctx.transition_len = name_len as u64;
+
+    let wc = wall_collision(&current_pos, &color_on_start.i8v2(dx, dy), board, color_on_start);
+    if wc != WallCollision::NoCollision {
+        ctx.set_last_state(false);
+        return;
+    }
+
+    if is_friendly(target_pos, board, color_on_start) {
+        ctx.set_last_state(false);
+    } else if is_enemy(target_pos, board, color_on_start) {
+        ctx.set_last_state(false);
+    } else {
+        ctx.set_current_position(target_pos);
+        push_single_node(ctx, MoveType::PlaceStay, target_pos, target_pos);
+        ctx.set_last_state(true);
+    }
+
+    // ctx.set_last_state(board.piece_on(&target_pos) == Some(name));
 }
 
 
