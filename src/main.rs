@@ -29,8 +29,8 @@ struct BoardStateResponse {
     en_passant_black: String,
 }
 
-fn encode_board_response<'a, const MACHO: bool, const IMPRISONED: bool, const SIZE: usize>(
-    board: &Board<'a, MACHO, IMPRISONED, SIZE>,
+fn encode_board_response<'a, const MACHO: bool, const SIZE: usize>(
+    board: &Board<'a, MACHO, SIZE>,
 ) -> BoardStateResponse {
     let position = (0..SIZE)
         .map(|i| {
@@ -124,10 +124,10 @@ struct SetupBoardParams<'a> {
     turn: chessembly::Color
 }
 
-fn setup_board<'a, const MACHO: bool, const IMPRISONED: bool, const SIZE: usize>(
+fn setup_board<'a, const MACHO: bool, const SIZE: usize>(
     params: SetupBoardParams<'a>
-) -> Board<'a, MACHO, IMPRISONED, SIZE> {
-    let mut board = Board::<'a, MACHO, IMPRISONED, SIZE>::empty(&params.compiled);
+) -> Board<'a, MACHO, SIZE> {
+    let mut board = Board::<'a, MACHO, SIZE>::empty(&params.compiled);
     let mut i = 0;
     for line in params.position.split('/') {
         let mut j = 0;
@@ -269,7 +269,7 @@ async fn run_engine(headers: HeaderMap) -> impl IntoResponse {
     };
     
     let is_macho = headers.get("Macho").is_some();
-    let is_imprisoned = headers.get("Imprisoned").is_some();
+    // let is_imprisoned = headers.get("Imprisoned").is_some();
     let beam_width: Option<usize> = headers.get("Beam-Width")
         .and_then(|v| v.to_str().ok())
         .and_then(|s| s.parse::<usize>().ok());
@@ -295,9 +295,9 @@ async fn run_engine(headers: HeaderMap) -> impl IntoResponse {
             return (StatusCode::OK, "asdf").into_response();
         };
 
-        match (is_macho, is_imprisoned, board_size) {
-            (false, false, 8) | (false, false, _) => {
-                let mut board: Board<false, false, 8> = setup_board(param);
+        match (is_macho, board_size) {
+            (false, 8) | (false, _) => {
+                let mut board: Board<false, 8> = setup_board(param);
                 let moves = board.get_legal_moves();
                 let Some(played_move) = moves.iter().find(|node| node.get_source() == from && node.get_dest() == position) else {
                     return (StatusCode::OK, "asdf").into_response();
@@ -312,38 +312,21 @@ async fn run_engine(headers: HeaderMap) -> impl IntoResponse {
         }
     }
     
-    let best_move = match (is_macho, is_imprisoned, board_size) {
-        (true, true, 9) => {
-            let mut board: Board<true, false, 9> = setup_board(param);
+    let best_move = match (is_macho, board_size) {
+        (true, 9) => {
+            let mut board: Board<true, 9> = setup_board(param);
             engine::search::find_best_move(&mut board, depth, beam_width)
         },
-        (true, false, 9)  => {
-            let mut board: Board<true, false, 9> = setup_board(param);
+        (false, 9) => {
+            let mut board: Board<false, 9> = setup_board(param);
             engine::search::find_best_move(&mut board, depth, beam_width)
         }
-        (false, true, 9) => {
-            let mut board: Board<false, true, 9> = setup_board(param);
-            engine::search::find_best_move(&mut board, depth, beam_width)
-        }
-        (false, false, 9) => {
-            let mut board: Board<false, false, 9> = setup_board(param);
-            engine::search::find_best_move(&mut board, depth, beam_width)
-        }
-        
-        (true, true, 8) | (true, true, _) => {
-            let mut board: Board<true, false, 8> = setup_board(param);
+        (true, 8) | (true, _) => {
+            let mut board: Board<true, 8> = setup_board(param);
             engine::search::find_best_move(&mut board, depth, beam_width)
         },
-        (true, false, 8) | (true, false, _)  => {
-            let mut board: Board<true, false, 8> = setup_board(param);
-            engine::search::find_best_move(&mut board, depth, beam_width)
-        }
-        (false, true, 8) | (false, true, _) => {
-            let mut board: Board<false, true, 8> = setup_board(param);
-            engine::search::find_best_move(&mut board, depth, beam_width)
-        }
-        (false, false, 8) | (false, false, _) => {
-            let mut board: Board<false, false, 8> = setup_board(param);
+        (false, 8) | (false, _) => {
+            let mut board: Board<false, 8> = setup_board(param);
             engine::search::find_best_move(&mut board, depth, beam_width)
         }
     };
@@ -475,7 +458,6 @@ async fn run_engine_debug(headers: HeaderMap) -> impl IntoResponse {
     };
 
     let is_macho = headers.get("Macho").is_some();
-    let is_imprisoned = headers.get("Imprisoned").is_some();
     let beam_width: Option<usize> = headers.get("Beam-Width")
         .and_then(|v| v.to_str().ok())
         .and_then(|s| s.parse::<usize>().ok());
@@ -488,21 +470,13 @@ async fn run_engine_debug(headers: HeaderMap) -> impl IntoResponse {
         turn: turn
     };
 
-    let debug_info = match (is_macho, is_imprisoned) {
-        (true, true) => {
-            let mut board: chessembly::board::Board<true, true, 8> = setup_board(param);
+    let debug_info = match is_macho {
+        true => {
+            let mut board: chessembly::board::Board<true, 8> = setup_board(param);
             engine::search::find_best_move_debug(&mut board, depth, beam_width)
         }
-        (true, false) => {
-            let mut board: chessembly::board::Board<true, false, 8> = setup_board(param);
-            engine::search::find_best_move_debug(&mut board, depth, beam_width)
-        }
-        (false, true) => {
-            let mut board: chessembly::board::Board<false, true, 8> = setup_board(param);
-            engine::search::find_best_move_debug(&mut board, depth, beam_width)
-        }
-        (false, false) => {
-            let mut board: chessembly::board::Board<false, false, 8> = setup_board(param);
+        false => {
+            let mut board: chessembly::board::Board<false, 8> = setup_board(param);
             engine::search::find_best_move_debug(&mut board, depth, beam_width)
         }
     };
@@ -625,7 +599,6 @@ async fn get_piece_moves(headers: HeaderMap) -> impl IntoResponse {
     };
 
     let is_macho = headers.get("Macho").is_some();
-    let is_imprisoned = headers.get("Imprisoned").is_some();
 
     let pos_str = position.to_str().unwrap_or("");
 
@@ -636,30 +609,18 @@ async fn get_piece_moves(headers: HeaderMap) -> impl IntoResponse {
         turn: turn
     };
 
-    let moves = match (is_macho, is_imprisoned) {
-        (true, true) => {
-            let mut b: Board<true, true, 8> = setup_board(param);
+    let moves = match is_macho {
+        true => {
+            let mut b: Board<true, 8> = setup_board(param);
             let script = b.script;
-            let raw = script.get_moves::<true, true, 8>(&mut b, &(target_col, target_row), true);
-            script.filter_nodes::<true, true, 8>(raw, &b)
+            let raw = script.get_moves::<true, 8>(&mut b, &(target_col, target_row), true);
+            script.filter_nodes::<true, 8>(raw, &b)
         }
-        (true, false) => {
-            let mut b: Board<true, false, 8> = setup_board(param);
+        false => {
+            let mut b: Board<false, 8> = setup_board(param);
             let script = b.script;
-            let raw = script.get_moves::<true, false, 8>(&mut b, &(target_col, target_row), true);
-            script.filter_nodes::<true, false, 8>(raw, &b)
-        }
-        (false, true) => {
-            let mut b: Board<false, true, 8> = setup_board(param);
-            let script = b.script;
-            let raw = script.get_moves::<false, true, 8>(&mut b, &(target_col, target_row), true);
-            script.filter_nodes::<false, true, 8>(raw, &b)
-        }
-        (false, false) => {
-            let mut b: Board<false, false, 8> = setup_board(param);
-            let script = b.script;
-            let raw = script.get_moves::<false, false, 8>(&mut b, &(target_col, target_row), true);
-            script.filter_nodes::<false, false, 8>(raw, &b)
+            let raw = script.get_moves::<false, 8>(&mut b, &(target_col, target_row), true);
+            script.filter_nodes::<false, 8>(raw, &b)
         }
     };
 
@@ -770,7 +731,6 @@ async fn apply_move_endpoint(
     };
 
     let is_macho = headers.get("Macho").is_some();
-    let is_imprisoned = headers.get("Imprisoned").is_some();
     let pos_str = position.to_str().unwrap_or("");
 
     let param = SetupBoardParams {
@@ -781,39 +741,21 @@ async fn apply_move_endpoint(
     };
 
     // 합법적인 수 목록에서 요청된 수를 찾아 적용
-    let result: Option<BoardStateResponse> = match (is_macho, is_imprisoned) {
-        (true, true) => {
-            let mut b: Board<true, true, 8> = setup_board(param);
+    let result: Option<BoardStateResponse> = match is_macho {
+        true => {
+            let mut b: Board<true, 8> = setup_board(param);
             let script = b.script;
-            let raw = script.get_moves::<true, true, 8>(&mut b, &body.from, true);
-            let filtered = script.filter_nodes::<true, true, 8>(raw, &b);
+            let raw = script.get_moves::<true, 8>(&mut b, &body.from, true);
+            let filtered = script.filter_nodes::<true, 8>(raw, &b);
             filtered.into_iter()
                 .find(|m| m.get_dest() == body.move_to && m.get_promotion().as_deref() == body.transition.as_deref())
                 .map(|m| encode_board_response(&b.make_move_new(&m)))
         }
-        (true, false) => {
-            let mut b: Board<true, false, 8> = setup_board(param);
+        false => {
+            let mut b: Board<false, 8> = setup_board(param);
             let script = b.script;
-            let raw = script.get_moves::<true, false, 8>(&mut b, &body.from, true);
-            let filtered = script.filter_nodes::<true, false, 8>(raw, &b);
-            filtered.into_iter()
-                .find(|m| m.get_dest() == body.move_to && m.get_promotion().as_deref() == body.transition.as_deref())
-                .map(|m| encode_board_response(&b.make_move_new(&m)))
-        }
-        (false, true) => {
-            let mut b: Board<false, true, 8> = setup_board(param);
-            let script = b.script;
-            let raw = script.get_moves::<false, true, 8>(&mut b, &body.from, true);
-            let filtered = script.filter_nodes::<false, true, 8>(raw, &b);
-            filtered.into_iter()
-                .find(|m| m.get_dest() == body.move_to && m.get_promotion().as_deref() == body.transition.as_deref())
-                .map(|m| encode_board_response(&b.make_move_new(&m)))
-        }
-        (false, false) => {
-            let mut b: Board<false, false, 8> = setup_board(param);
-            let script = b.script;
-            let raw = script.get_moves::<false, false, 8>(&mut b, &body.from, true);
-            let filtered = script.filter_nodes::<false, false, 8>(raw, &b);
+            let raw = script.get_moves::<false, 8>(&mut b, &body.from, true);
+            let filtered = script.filter_nodes::<false, 8>(raw, &b);
             filtered.into_iter()
                 .find(|m| m.get_dest() == body.move_to && m.get_promotion().as_deref() == body.transition.as_deref())
                 .map(|m| encode_board_response(&b.make_move_new(&m)))
@@ -869,7 +811,7 @@ async fn classify_piece(JsonBody(body): JsonBody<ClassifyRequest>) -> impl IntoR
             // 백 킹은 (7,7) 고정 (기물과 겹치면 (7,6) 사용)
             let (wkc, wkr): (u8, u8) = if (pc, pr) != (7, 7) { (7, 7) } else { (7, 6) };
 
-            let mut board = Board::<false, false, 8>::empty(&compiled);
+            let mut board = Board::<false, 8>::empty(&compiled);
             board.board_state.white.castling_oo = false;
             board.board_state.white.castling_ooo = false;
             board.board_state.black.castling_oo = false;
@@ -878,7 +820,7 @@ async fn classify_piece(JsonBody(body): JsonBody<ClassifyRequest>) -> impl IntoR
             board.board[wkr as usize][wkc as usize] = PieceSpan::Piece(Piece { piece_type: "king", color: chessembly::Color::White });
 
             let script = board.script;
-            let moves = script.get_moves::<false, false, 8>(&mut board, &(pc, pr), true);
+            let moves = script.get_moves::<false, 8>(&mut board, &(pc, pr), true);
             let dests: Vec<(u8, u8)> = moves.iter().map(|m| m.get_dest()).collect();
 
             // 이동 가능 칸들이 2×2 블록을 커버하는지 확인
@@ -906,7 +848,7 @@ async fn classify_piece(JsonBody(body): JsonBody<ClassifyRequest>) -> impl IntoR
         for pr in 0u8..8 {
             let (wkc, wkr): (u8, u8) = if (pc, pr) != (7, 7) { (7, 7) } else { (7, 6) };
 
-            let mut board = Board::<false, false, 8>::empty(&compiled);
+            let mut board = Board::<false, 8>::empty(&compiled);
             board.board_state.white.castling_oo = false;
             board.board_state.white.castling_ooo = false;
             board.board_state.black.castling_oo = false;
@@ -915,7 +857,7 @@ async fn classify_piece(JsonBody(body): JsonBody<ClassifyRequest>) -> impl IntoR
             board.board[wkr as usize][wkc as usize] = PieceSpan::Piece(Piece { piece_type: "king", color: chessembly::Color::White });
 
             let script = board.script;
-            let moves = script.get_moves::<false, false, 8>(&mut board, &(pc, pr), true);
+            let moves = script.get_moves::<false, 8>(&mut board, &(pc, pr), true);
             let dests: Vec<(u8, u8)> = moves.iter().map(|m| m.get_dest()).collect();
 
             // 같은 행에서 인접한 두 칸에 이동 가능하면 행 방향 슬라이딩

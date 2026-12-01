@@ -70,7 +70,7 @@ pub mod game_logic {
     // Board 평가 헬퍼 메서드
     // (engine_huristic::heuristics의 순수 함수를 조합해 보드 전체를 평가합니다)
     // -------------------------------------------------------------------------
-    impl<'a, const MACHO: bool, const IMPRISONED: bool, const SIZE: usize> Board<'a, MACHO, IMPRISONED, SIZE> {
+    impl<'a, const MACHO: bool, const SIZE: usize> Board<'a, MACHO, SIZE> {
         /// 모든 기물의 센티폰 가치 합산. 반환값: 백 절대 시점 (양수 = 백 우세).
         fn evaluate_material(&self) -> i32 {
             let mut score = 0;
@@ -361,7 +361,7 @@ pub mod game_logic {
     }
 
     // --- 표준 체스를 위한 GameState 구현 -------------------------------------
-    impl<'a, const MACHO: bool, const IMPRISONED: bool, const SIZE: usize> GameState for Board<'a, MACHO, IMPRISONED, SIZE> {
+    impl<'a, const MACHO: bool, const SIZE: usize> GameState for Board<'a, MACHO, SIZE> {
         type Move = ChessMove<'a>;
 
         fn get_legal_moves(&mut self) -> Vec<Self::Move> {
