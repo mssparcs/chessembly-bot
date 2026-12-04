@@ -6,9 +6,9 @@ use crate::chessembly::{
 };
 
 impl ChessemblyCompiled {
-    pub fn generate_pawn_moves<'a, const MACHO: bool, const IMPRISONED: bool, const SIZE: usize>(
+    pub fn generate_pawn_moves<'a, const MACHO: bool, const SIZE: usize>(
         &self,
-        board: &Board<'a, MACHO, IMPRISONED, SIZE>,
+        board: &Board<'a, MACHO, SIZE>,
         position: &Position,
     ) -> Vec<ChessMove<'a>> {
         let mut ret = Vec::new();
@@ -223,16 +223,12 @@ impl ChessemblyCompiled {
         ret
     }
 
-    pub fn generate_king_moves<'a, const MACHO: bool, const IMPRISONED: bool, const SIZE: usize>(
+    pub fn generate_king_moves<'a, const MACHO: bool, const SIZE: usize>(
         &self,
-        board: &Board<'a, MACHO, IMPRISONED, SIZE>,
+        board: &Board<'a, MACHO, SIZE>,
         position: &Position,
         danger_zones: u64,
     ) -> Vec<ChessMove<'a>> {
-        if IMPRISONED {
-            return Vec::new();
-        }
-
         let state_transition = vec![("castling-oo", 0), ("castling-ooo", 0)];
         let mut ret = Vec::new();
 
@@ -313,10 +309,10 @@ impl ChessemblyCompiled {
         ret
     }
     
-    pub fn generate_ij_abs_take_move<'a, const MACHO: bool, const IMPRISONED: bool, const SIZE: usize>(
+    pub fn generate_ij_abs_take_move<'a, const MACHO: bool, const SIZE: usize>(
         &self,
         moves: &mut Vec<ChessMove<'a>>,
-        board: &Board<'a, MACHO, IMPRISONED, SIZE>,
+        board: &Board<'a, MACHO, SIZE>,
         position: &Position,
         delta: &DeltaPosition,
     ) -> bool {
@@ -356,10 +352,10 @@ impl ChessemblyCompiled {
         }
     }
 
-    pub fn generate_ij_abs_take_move_slide<'a, const MACHO: bool, const IMPRISONED: bool, const SIZE: usize>(
+    pub fn generate_ij_abs_take_move_slide<'a, const MACHO: bool, const SIZE: usize>(
         &self,
         moves: &mut Vec<ChessMove<'a>>,
-        board: &Board<'a, MACHO, IMPRISONED, SIZE>,
+        board: &Board<'a, MACHO, SIZE>,
         position: &Position,
         delta: &DeltaPosition,
     ) {
@@ -370,9 +366,9 @@ impl ChessemblyCompiled {
         }
     }
 
-    pub fn generate_bishop_moves<'a, const MACHO: bool, const IMPRISONED: bool, const SIZE: usize>(
+    pub fn generate_bishop_moves<'a, const MACHO: bool, const SIZE: usize>(
         &self,
-        board: &Board<'a, MACHO, IMPRISONED, SIZE>,
+        board: &Board<'a, MACHO, SIZE>,
         position: &Position,
     ) -> Vec<ChessMove<'a>> {
         let mut moves = Vec::new();
@@ -383,9 +379,9 @@ impl ChessemblyCompiled {
         moves
     }
 
-    pub fn generate_rook_moves<'a, const MACHO: bool, const IMPRISONED: bool, const SIZE: usize>(
+    pub fn generate_rook_moves<'a, const MACHO: bool, const SIZE: usize>(
         &self,
-        board: &Board<'a, MACHO, IMPRISONED, SIZE>,
+        board: &Board<'a, MACHO, SIZE>,
         position: &Position,
     ) -> Vec<ChessMove<'a>> {
         let state_change = match (position.0.cmp(&0), position.0.cmp(&7), position.1.cmp(&0), position.1.cmp(&7), board.color_on(position).unwrap()) {
@@ -420,17 +416,17 @@ impl ChessemblyCompiled {
         moves
     }
 
-    pub fn generate_knight_moves<'a, const MACHO: bool, const IMPRISONED: bool, const SIZE: usize>(
+    pub fn generate_knight_moves<'a, const MACHO: bool, const SIZE: usize>(
         &self,
-        board: &Board<'a, MACHO, IMPRISONED, SIZE>,
+        board: &Board<'a, MACHO, SIZE>,
         position: &Position,
     ) -> Vec<ChessMove<'a>> {
-        self.generate_ij_moves::<MACHO, IMPRISONED, SIZE>(board, position, 2, 1)
+        self.generate_ij_moves::<MACHO, SIZE>(board, position, 2, 1)
     }
 
-    pub fn generate_queen_moves<'a, const MACHO: bool, const IMPRISONED: bool, const SIZE: usize>(
+    pub fn generate_queen_moves<'a, const MACHO: bool, const SIZE: usize>(
         &self,
-        board: &Board<'a, MACHO, IMPRISONED, SIZE>,
+        board: &Board<'a, MACHO, SIZE>,
         position: &Position,
     ) -> Vec<ChessMove<'a>> {
         let mut moves = Vec::new();
@@ -445,9 +441,9 @@ impl ChessemblyCompiled {
         moves
     }
     
-    pub fn generate_ij_moves<'a, const MACHO: bool, const IMPRISONED: bool, const SIZE: usize>(
+    pub fn generate_ij_moves<'a, const MACHO: bool, const SIZE: usize>(
         &self,
-        board: &Board<'a, MACHO, IMPRISONED, SIZE>,
+        board: &Board<'a, MACHO, SIZE>,
         position: &Position,
         i: i8,
         j: i8,
@@ -464,9 +460,9 @@ impl ChessemblyCompiled {
         ret
     }
     
-    pub fn generate_chameleon_moves<'a, const MACHO: bool, const IMPRISONED: bool, const SIZE: usize>(
+    pub fn generate_chameleon_moves<'a, const MACHO: bool, const SIZE: usize>(
         &self,
-        board: &Board<'a, MACHO, IMPRISONED, SIZE>,
+        board: &Board<'a, MACHO, SIZE>,
         position: &Position,
     ) -> Vec<ChessMove<'a>> {
         let mut moves = ChessemblyCompiled::from_chains_vec(vec![
@@ -479,7 +475,7 @@ impl ChessemblyCompiled {
             vec![Behavior::Move((-1, 1))],
             vec![Behavior::Move((-1, -1))],
         ])
-            .generate_moves::<MACHO, IMPRISONED, SIZE>(board, position, false)
+            .generate_moves::<MACHO, SIZE>(board, position, false)
             .unwrap();
 
         let catch_list = [(2, 2), (2, -2), (-2, 2), (-2, -2)];
@@ -547,9 +543,9 @@ impl ChessemblyCompiled {
         moves
     }
 
-    pub fn generate_pseudo_pawn_moves<'a, const MACHO: bool, const IMPRISONED: bool, const SIZE: usize>(
+    pub fn generate_pseudo_pawn_moves<'a, const MACHO: bool, const SIZE: usize>(
         &self,
-        board: &Board<'a, MACHO, IMPRISONED, SIZE>,
+        board: &Board<'a, MACHO, SIZE>,
         position: &Position,
     ) -> Vec<ChessMove<'a>> {
         ChessemblyCompiled::from_chains_vec(vec![
@@ -557,13 +553,13 @@ impl ChessemblyCompiled {
             vec![Behavior::Take((1, 1))],
             vec![Behavior::Take((-1, 1))],
         ])
-            .generate_moves::<MACHO, IMPRISONED, SIZE>(board, position, false)
+            .generate_moves::<MACHO, SIZE>(board, position, false)
             .unwrap()
     }
 
-    pub fn generate_beacon_moves<'a, const MACHO: bool, const IMPRISONED: bool, const SIZE: usize>(
+    pub fn generate_beacon_moves<'a, const MACHO: bool, const SIZE: usize>(
         &self,
-        board: &Board<'a, MACHO, IMPRISONED, SIZE>,
+        board: &Board<'a, MACHO, SIZE>,
         position: &Position,
     ) -> Vec<ChessMove<'a>> {
         let color = board.color_on(position).unwrap();
@@ -593,9 +589,9 @@ impl ChessemblyCompiled {
         moves
     }
 
-    pub fn generate_pseudo_rook_moves<'a, const MACHO: bool, const IMPRISONED: bool, const SIZE: usize>(
+    pub fn generate_pseudo_rook_moves<'a, const MACHO: bool, const SIZE: usize>(
         &self,
-        board: &Board<'a, MACHO, IMPRISONED, SIZE>,
+        board: &Board<'a, MACHO, SIZE>,
         position: &Position,
     ) -> Vec<ChessMove<'a>> {
         let mut moves = Vec::new();
@@ -606,38 +602,38 @@ impl ChessemblyCompiled {
         moves
     }
     
-    pub fn generate_windmill_rook_moves<'a, const MACHO: bool, const IMPRISONED: bool, const SIZE: usize>(
+    pub fn generate_windmill_rook_moves<'a, const MACHO: bool, const SIZE: usize>(
         &self,
-        board: &Board<'a, MACHO, IMPRISONED, SIZE>,
+        board: &Board<'a, MACHO, SIZE>,
         position: &Position,
     ) -> Vec<ChessMove<'a>> {
         let fs = ChessemblyCompiled::from_script("piece(windmill-rook) transition(windmill-bishop) { take-move(1, 0) repeat(1) } { take-move(0, 1) repeat(1) } { take-move(-1, 0) repeat(1) } { take-move(0, -1) repeat(1) };").unwrap();
-        let ret = fs.generate_moves::<MACHO, IMPRISONED, SIZE>(board, position, false).unwrap();
+        let ret = fs.generate_moves::<MACHO, SIZE>(board, position, false).unwrap();
         ret
     }
 
-    pub fn generate_windmill_bishop_moves<'a, const MACHO: bool, const IMPRISONED: bool, const SIZE: usize>(
+    pub fn generate_windmill_bishop_moves<'a, const MACHO: bool, const SIZE: usize>(
         &self,
-        board: &Board<'a, MACHO, IMPRISONED, SIZE>,
+        board: &Board<'a, MACHO, SIZE>,
         position: &Position,
     ) -> Vec<ChessMove<'a>> {
         let fs = ChessemblyCompiled::from_script("piece(windmill-bishop) transition(windmill-rook) { take-move(1, 1) repeat(1) } { take-move(-1, 1) repeat(1) } { take-move(1, -1) repeat(1) } { take-move(-1, -1) repeat(1) };").unwrap();
-        let ret = fs.generate_moves::<MACHO, IMPRISONED, SIZE>(board, position, false).unwrap();
+        let ret = fs.generate_moves::<MACHO, SIZE>(board, position, false).unwrap();
         ret
     }
 
-    pub fn generate_mirrored_moves<'a, const MACHO: bool, const IMPRISONED: bool, const SIZE: usize>(
+    pub fn generate_mirrored_moves<'a, const MACHO: bool, const SIZE: usize>(
         &self,
-        board: &Board<'a, MACHO, IMPRISONED, SIZE>,
+        board: &Board<'a, MACHO, SIZE>,
         position: &Position,
         piece: &str,
     ) -> Vec<ChessMove<'a>> {
         let moves = match piece {
-            "mirrored-pawn" => self.generate_pseudo_pawn_moves::<MACHO, IMPRISONED, SIZE>(board, position),
-            "mirrored-bishop" => self.generate_bishop_moves::<MACHO, IMPRISONED, SIZE>(board, position),
-            "mirrored-rook" => self.generate_pseudo_rook_moves::<MACHO, IMPRISONED, SIZE>(board, position),
-            "mirrored-knight" => self.generate_knight_moves::<MACHO, IMPRISONED, SIZE>(board, position),
-            "mirrored-queen" => self.generate_queen_moves::<MACHO, IMPRISONED, SIZE>(board, position),
+            "mirrored-pawn" => self.generate_pseudo_pawn_moves::<MACHO, SIZE>(board, position),
+            "mirrored-bishop" => self.generate_bishop_moves::<MACHO, SIZE>(board, position),
+            "mirrored-rook" => self.generate_pseudo_rook_moves::<MACHO, SIZE>(board, position),
+            "mirrored-knight" => self.generate_knight_moves::<MACHO, SIZE>(board, position),
+            "mirrored-queen" => self.generate_queen_moves::<MACHO, SIZE>(board, position),
             _ => Vec::new()
         };
         let enemy_color = board.color_on(position).unwrap().invert();

@@ -24,7 +24,7 @@ pub struct BothBoardState<'a> {
 }
 
 #[derive(Clone, PartialEq, Eq, Debug)]
-pub struct Board<'a, const MACHO: bool, const IMPRISONED: bool, const SIZE: usize> {
+pub struct Board<'a, const MACHO: bool, const SIZE: usize> {
     pub board: [[PieceSpan<'a>; SIZE]; SIZE],
     pub board_state: BothBoardState<'a>,
     pub turn: Color,
@@ -32,8 +32,8 @@ pub struct Board<'a, const MACHO: bool, const IMPRISONED: bool, const SIZE: usiz
     pub status: BoardStatus
 }
 
-impl<'a, const MACHO: bool, const IMPRISONED: bool, const SIZE: usize> Board<'a, MACHO, IMPRISONED, SIZE> {
-    pub fn from_str(placement: &str, script: &'a ChessemblyCompiled) -> Board<'a, MACHO, IMPRISONED, SIZE> {
+impl<'a, const MACHO: bool, const SIZE: usize> Board<'a, MACHO, SIZE> {
+    pub fn from_str(placement: &str, script: &'a ChessemblyCompiled) -> Board<'a, MACHO, SIZE> {
         let mut ret = Board {
             board: [[PieceSpan::Empty; SIZE]; SIZE],
             board_state: BothBoardState {
@@ -87,7 +87,7 @@ impl<'a, const MACHO: bool, const IMPRISONED: bool, const SIZE: usize> Board<'a,
         ret
     }
 
-    pub fn empty(script: &'a ChessemblyCompiled) -> Board<'a, MACHO, IMPRISONED, SIZE> {
+    pub fn empty(script: &'a ChessemblyCompiled) -> Board<'a, MACHO, SIZE> {
         Board {
             board: [[PieceSpan::Empty; SIZE]; SIZE],
             board_state: BothBoardState {
@@ -110,7 +110,7 @@ impl<'a, const MACHO: bool, const IMPRISONED: bool, const SIZE: usize> Board<'a,
         }
     }
 
-    pub fn new(script: &'a ChessemblyCompiled) -> Board<'a, MACHO, IMPRISONED, 8> {
+    pub fn new(script: &'a ChessemblyCompiled) -> Board<'a, MACHO, 8> {
         Board {
             board: [
                 [
@@ -217,7 +217,7 @@ impl<'a, const MACHO: bool, const IMPRISONED: bool, const SIZE: usize> Board<'a,
     }
 
     #[inline]
-    pub fn clone_without_dp(&self) -> Board<'a, MACHO, IMPRISONED, SIZE> {
+    pub fn clone_without_dp(&self) -> Board<'a, MACHO, SIZE> {
         Board {
             board: self.board.clone(),
             board_state: self.board_state.clone(),
@@ -227,7 +227,7 @@ impl<'a, const MACHO: bool, const IMPRISONED: bool, const SIZE: usize> Board<'a,
         }
     }
 
-    pub fn run_node_unit(ret: &mut Board<'a, MACHO, IMPRISONED, SIZE>, node: &ChessMoveUnit<'a>) {
+    pub fn run_node_unit(ret: &mut Board<'a, MACHO, SIZE>, node: &ChessMoveUnit<'a>) {
         if node.move_type == MoveType::Castling {
             ret.board[node.move_to.1 as usize].swap(node.move_to.0 as usize, node.from.0 as usize);
             if node.from.0 < node.move_to.0 { // O-O
@@ -297,7 +297,7 @@ impl<'a, const MACHO: bool, const IMPRISONED: bool, const SIZE: usize> Board<'a,
         }
     }
 
-    pub fn make_move_new_nc(&self, node: &ChessMove<'a>, decide: bool) -> Board<'a, MACHO, IMPRISONED, SIZE> {
+    pub fn make_move_new_nc(&self, node: &ChessMove<'a>, decide: bool) -> Board<'a, MACHO, SIZE> {
         let mut ret = self.clone_without_dp();
 
         match node {
@@ -361,7 +361,7 @@ impl<'a, const MACHO: bool, const IMPRISONED: bool, const SIZE: usize> Board<'a,
     }
 
     #[inline]
-    pub fn make_move_new(&self, node: &ChessMove<'a>) -> Board<'a, MACHO, IMPRISONED, SIZE> {
+    pub fn make_move_new(&self, node: &ChessMove<'a>) -> Board<'a, MACHO, SIZE> {
         self.make_move_new_nc(node, true)
     }
 

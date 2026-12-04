@@ -25,13 +25,13 @@ use super::{
 // ------------------------------------------
 // str 기반 뚱뚱한 포인터를 피하기 위해 u8 바이트 슬라이스 원시 주소 포인터(*const u8)로 타입을 교체했습니다.
 #[repr(C)]
-pub struct JitContext<'a, const MACHO: bool, const IMPRISONED: bool, const SIZE: usize> {
-    pub board: *const Board<'a, MACHO, IMPRISONED, SIZE>,                 // offset 0
+pub struct JitContext<'a, const MACHO: bool, const SIZE: usize> {
+    pub board: *const Board<'a, MACHO, SIZE>,                 // offset 0
     pub nodes: *mut Vec<ChessMove<'a>>,        // offset 8
     pub start_pos_col: u64,                    // offset 16
     pub start_pos_row: u64,                    // offset 24
-    
-    // 스택 영역을 고정된 u64 배열 크기로 캡슐화
+
+// 스택 영역을 고정된 u64 배열 크기로 캡슐화
     pub position_stack_cols: [u64; 32],        // offset 32 (32 * 8 = 256 bytes) -> ends at 288
     pub position_stack_rows: [u64; 32],        // offset 288 (ends at 544)
     pub position_stack_closes: [u64; 32],      // offset 544 (ends at 800)
@@ -42,10 +42,10 @@ pub struct JitContext<'a, const MACHO: bool, const IMPRISONED: bool, const SIZE:
     pub take_stack_has_value: [u64; 32],       // offset 1320 (ends at 1576)
     pub take_stack_len: u64,                   // offset 1576
 
-    pub multiple_stack_cols: [u64; 32],            // offset 808 (ends at 1064)
-    pub multiple_stack_rows: [u64; 32],            // offset 1064 (ends at 1320)
-    pub multiple_stack_has_value: [u64; 32],       // offset 1320 (ends at 1576)
-    pub multiple_stack_len: u64,                   // offset 1576
+    pub multiple_stack_cols: [u64; 32],        // offset 808 (ends at 1064)
+    pub multiple_stack_rows: [u64; 32],        // offset 1064 (ends at 1320)
+    pub multiple_stack_has_value: [u64; 32],   // offset 1320 (ends at 1576)
+    pub multiple_stack_len: u64,               // offset 1576
     
     pub states: [u64; 32],                     // offset 1584 (ends at 1840)
     pub states_len: u64,                       // offset 1840
@@ -59,10 +59,14 @@ pub struct JitContext<'a, const MACHO: bool, const IMPRISONED: bool, const SIZE:
     pub state_change_key_lens: [u64; 32],      // offset 2120 (ends at 2376)
     pub state_change_vals: [u8; 32],           // offset 2376 (ends at 2408)
     pub state_change_len: u64,                 // offset 2408
+    
+    pub anchor_memory_x: [u8; 16],
+    pub anchor_memory_y: [u8; 16],
+    pub state_memory: u64
 }
 
-impl<'a, const MACHO: bool, const IMPRISONED: bool, const SIZE: usize> JitContext<'a, MACHO, IMPRISONED, SIZE> {
-    pub fn new(board: &Board<'a, MACHO, IMPRISONED, SIZE>, start_pos: Position, nodes: &mut Vec<ChessMove<'a>>, check_danger: bool) -> Self {
+impl<'a, const MACHO: bool, const SIZE: usize> JitContext<'a, MACHO, SIZE> {
+    pub fn new(board: &Board<'a, MACHO, SIZE>, start_pos: Position, nodes: &mut Vec<ChessMove<'a>>, check_danger: bool) -> Self {
         let mut pos_cols = [0; 32];
         let mut pos_rows = [0; 32];
         pos_cols[0] = start_pos.0 as u64;
@@ -99,6 +103,10 @@ impl<'a, const MACHO: bool, const IMPRISONED: bool, const SIZE: usize> JitContex
             state_change_key_lens: [0; 32],
             state_change_vals: [0; 32],
             state_change_len: 0,
+
+            anchor_memory_x: [0; 16],
+            anchor_memory_y: [0; 16],
+            state_memory: 0
         }
     }
 
@@ -135,6 +143,31 @@ impl<'a, const MACHO: bool, const IMPRISONED: bool, const SIZE: usize> JitContex
     fn set_last_state(&mut self, val: bool) {
         if self.states_len > 0 {
             self.states[(self.states_len - 1) as usize] = if val { 1 } else { 0 };
+        }
+    }
+
+    fn get_memory_anchor(&self, n: u8) -> Position {
+        return (self.anchor_memory_x[n as usize], self.anchor_memory_y[n as usize]);
+    }
+
+    fn set_memory_anchor(&mut self, n: u8, position: Position) {
+        self.anchor_memory_x[n as usize] = position.0;
+        self.anchor_memory_y[n as usize] = position.1;
+    }
+
+    fn get_memory(&self, n: u8) -> bool {
+        if (self.state_memory | (1 << n)) == 0 {
+            return false;
+        }
+        else {
+            return true;
+        }
+    }
+
+    fn set_memory(&mut self, n: u8, val: bool) {
+        self.state_memory &= !(1 << n);
+        if val {
+            self.state_memory |= 1 << n;
         }
     }
 }
@@ -333,7 +366,7 @@ impl ChessemblyJitCompiler {
         self.emit(&[0x48, 0x83, 0xc4, 0x08]);
     }
 
-    pub fn compile<const MACHO: bool, const IMPRISONED: bool, const SIZE: usize>(&mut self, chain: &BehaviorChain) -> CompiledChain {
+    pub fn compile<const MACHO: bool, const SIZE: usize>(&mut self, chain: &BehaviorChain) -> CompiledChain {
         self.code.clear();
         self.label_offsets.clear();
         self.label_patches.clear();
@@ -397,7 +430,7 @@ impl ChessemblyJitCompiler {
             
             if !is_control_expr {
                 // Call rust_helper_should_skip
-                self.emit_call_native(rust_helper_should_skip::<MACHO, IMPRISONED, SIZE> as *const() as usize);
+                self.emit_call_native(rust_helper_should_skip::<MACHO, SIZE> as *const() as usize);
                 self.emit(&[0x84, 0xc0]); // test al, al
                 
                 let close_target_id = if let Some(close_idx) = block_close_targets[i] {
@@ -417,87 +450,95 @@ impl ChessemblyJitCompiler {
 
             // 개별 Opcode 컴파일 기계어 빌딩
             match inst {
-                Behavior::Move((dx, dy)) => self.emit_call_3_args(jit_helper_move::<MACHO, IMPRISONED, SIZE> as *const() as usize, *dx, *dy),
-                Behavior::Take((dx, dy)) => self.emit_call_3_args(jit_helper_take::<MACHO, IMPRISONED, SIZE> as *const() as usize, *dx, *dy),
-                Behavior::TakeMove((dx, dy)) => self.emit_call_3_args(jit_helper_take_move::<MACHO, IMPRISONED, SIZE> as *const() as usize, *dx, *dy),
-                Behavior::Shift((dx, dy)) => self.emit_call_3_args(jit_helper_shift::<MACHO, IMPRISONED, SIZE> as *const() as usize, *dx, *dy),
-                Behavior::Jump((dx, dy)) => self.emit_call_3_args(jit_helper_jump::<MACHO, IMPRISONED, SIZE> as *const() as usize, *dx, *dy),
-                Behavior::Catch((dx, dy)) => self.emit_call_3_args(jit_helper_catch::<MACHO, IMPRISONED, SIZE> as *const() as usize, *dx, *dy),
-                Behavior::Peek((dx, dy)) => self.emit_call_3_args(jit_helper_peek::<MACHO, IMPRISONED, SIZE> as *const() as usize, *dx, *dy),
-                Behavior::Observe((dx, dy)) => self.emit_call_3_args(jit_helper_observe::<MACHO, IMPRISONED, SIZE> as *const() as usize, *dx, *dy),
-
-                Behavior::Anchor((dx, dy)) => self.emit_call_3_args(jit_helper_anchor::<MACHO, IMPRISONED, SIZE> as *const() as usize, *dx, *dy),
-                Behavior::Absoulte((dx, dy)) => self.emit_call_3_args(jit_helper_absolute::<MACHO, IMPRISONED, SIZE> as *const() as usize, *dx as i8, *dy as i8),
+                Behavior::Move((dx, dy))                => self.emit_call_3_args(jit_helper_move::<MACHO, SIZE> as *const() as usize, *dx, *dy),
+                Behavior::Take((dx, dy))                => self.emit_call_3_args(jit_helper_take::<MACHO, SIZE> as *const() as usize, *dx, *dy),
+                Behavior::TakeMove((dx, dy))            => self.emit_call_3_args(jit_helper_take_move::<MACHO, SIZE> as *const() as usize, *dx, *dy),
+                Behavior::Shift((dx, dy))               => self.emit_call_3_args(jit_helper_shift::<MACHO, SIZE> as *const() as usize, *dx, *dy),
+                Behavior::Jump((dx, dy))                => self.emit_call_3_args(jit_helper_jump::<MACHO, SIZE> as *const() as usize, *dx, *dy),
+                Behavior::Catch((dx, dy))               => self.emit_call_3_args(jit_helper_catch::<MACHO, SIZE> as *const() as usize, *dx, *dy),
+                Behavior::Peek((dx, dy))                => self.emit_call_3_args(jit_helper_peek::<MACHO, SIZE> as *const() as usize, *dx, *dy),
+                Behavior::Observe((dx, dy))             => self.emit_call_3_args(jit_helper_observe::<MACHO, SIZE> as *const() as usize, *dx, *dy),
+                Behavior::Anchor((dx, dy))              => self.emit_call_3_args(jit_helper_anchor::<MACHO, SIZE> as *const() as usize, *dx, *dy),
+                Behavior::Friendly((dx, dy))            => self.emit_call_3_args(jit_helper_is_friendly::<MACHO, SIZE> as *const() as usize, *dx, *dy),
+                Behavior::Enemy((dx, dy))               => self.emit_call_3_args(jit_helper_is_enemy::<MACHO, SIZE> as *const() as usize, *dx, *dy),
+                Behavior::Danger((dx, dy))              => self.emit_call_3_args(jit_helper_danger::<MACHO, SIZE> as *const() as usize, *dx, *dy),
+                Behavior::Bound((dx, dy))               => self.emit_call_3_args(jit_helper_bound::<MACHO, SIZE> as *const() as usize, *dx, *dy),
+                Behavior::Edge((dx, dy))                => self.emit_call_3_args(jit_helper_edge::<MACHO, SIZE> as *const() as usize, *dx, *dy),
+                Behavior::Corner((dx, dy))              => self.emit_call_3_args(jit_helper_corner::<MACHO, SIZE> as *const() as usize, *dx, *dy),
+                Behavior::EdgeTop((dx, dy))             => self.emit_call_3_args(jit_helper_edge_top::<MACHO, SIZE> as *const() as usize, *dx, *dy),
+                Behavior::EdgeBottom((dx, dy))          => self.emit_call_3_args(jit_helper_edge_bottom::<MACHO, SIZE> as *const() as usize, *dx, *dy),
+                Behavior::EdgeLeft((dx, dy))            => self.emit_call_3_args(jit_helper_edge_left::<MACHO, SIZE> as *const() as usize, *dx, *dy),
+                Behavior::EdgeRight((dx, dy))           => self.emit_call_3_args(jit_helper_edge_right::<MACHO, SIZE> as *const() as usize, *dx, *dy),
+                Behavior::CornerTopLeft((dx, dy))       => self.emit_call_3_args(jit_helper_corner_top_left::<MACHO, SIZE> as *const() as usize, *dx, *dy),
+                Behavior::CornerTopRight((dx, dy))      => self.emit_call_3_args(jit_helper_corner_top_right::<MACHO, SIZE> as *const() as usize, *dx, *dy),
+                Behavior::CornerBottomLeft((dx, dy))    => self.emit_call_3_args(jit_helper_corner_bottom_left::<MACHO, SIZE> as *const() as usize, *dx, *dy),
+                Behavior::CornerBottomRight((dx, dy))   => self.emit_call_3_args(jit_helper_corner_bottom_right::<MACHO, SIZE> as *const() as usize, *dx, *dy),
                 
-                Behavior::Bound((dx, dy)) => self.emit_call_3_args(jit_helper_bound::<MACHO, IMPRISONED, SIZE> as *const() as usize, *dx, *dy),
-                Behavior::Edge((dx, dy)) => self.emit_call_3_args(jit_helper_edge::<MACHO, IMPRISONED, SIZE> as *const() as usize, *dx, *dy),
-                Behavior::Corner((dx, dy)) => self.emit_call_3_args(jit_helper_corner::<MACHO, IMPRISONED, SIZE> as *const() as usize, *dx, *dy),
-
-                Behavior::EdgeTop((dx, dy)) => self.emit_call_3_args(jit_helper_edge_top::<MACHO, IMPRISONED, SIZE> as *const() as usize, *dx, *dy),
-                Behavior::EdgeBottom((dx, dy)) => self.emit_call_3_args(jit_helper_edge_bottom::<MACHO, IMPRISONED, SIZE> as *const() as usize, *dx, *dy),
-                Behavior::EdgeLeft((dx, dy)) => self.emit_call_3_args(jit_helper_edge_left::<MACHO, IMPRISONED, SIZE> as *const() as usize, *dx, *dy),
-                Behavior::EdgeRight((dx, dy)) => self.emit_call_3_args(jit_helper_edge_right::<MACHO, IMPRISONED, SIZE> as *const() as usize, *dx, *dy),
-                Behavior::CornerTopLeft((dx, dy)) => self.emit_call_3_args(jit_helper_corner_top_left::<MACHO, IMPRISONED, SIZE> as *const() as usize, *dx, *dy),
-                Behavior::CornerTopRight((dx, dy)) => self.emit_call_3_args(jit_helper_corner_top_right::<MACHO, IMPRISONED, SIZE> as *const() as usize, *dx, *dy),
-                Behavior::CornerBottomLeft((dx, dy)) => self.emit_call_3_args(jit_helper_corner_bottom_left::<MACHO, IMPRISONED, SIZE> as *const() as usize, *dx, *dy),
-                Behavior::CornerBottomRight((dx, dy)) => self.emit_call_3_args(jit_helper_corner_bottom_right::<MACHO, IMPRISONED, SIZE> as *const() as usize, *dx, *dy),
+                Behavior::Absoulte((x, y))              => self.emit_call_3_args(jit_helper_absolute::<MACHO, SIZE> as *const() as usize, *x as i8, *y as i8),
+                Behavior::AbsoulteX(x)                  => self.emit_call_3_args(jit_helper_absolute::<MACHO, SIZE> as *const() as usize, *x as i8, SIZE as i8),
+                Behavior::AbsoulteY(y)                  => self.emit_call_3_args(jit_helper_absolute::<MACHO, SIZE> as *const() as usize, SIZE as i8, *y as i8),
                 
-                Behavior::Check => {
-                    self.emit_call_native(jit_helper_check::<MACHO, IMPRISONED, SIZE> as *const() as usize);
-                }
+                Behavior::Not                           => self.emit_call_native(jit_helper_not::<MACHO, SIZE> as *const() as usize),
+                Behavior::Check                         => self.emit_call_native(jit_helper_check::<MACHO, SIZE> as *const() as usize),
+                Behavior::True                          => self.emit_call_native(jit_helper_true::<MACHO, SIZE> as *const() as usize),
+                Behavior::False                         => self.emit_call_native(jit_helper_false::<MACHO, SIZE> as *const() as usize),
+
+                Behavior::PieceOn((name, (dx, dy)))     => self.emit_call_4_args(jit_helper_piece_on::<MACHO, SIZE> as *const() as usize, name, *dx, *dy),
+                Behavior::PlaceMove((name, (dx, dy)))   => self.emit_call_4_args(jit_helper_place_move::<MACHO, SIZE> as *const() as usize, name, *dx, *dy),
+                Behavior::PlaceStay((name, (dx, dy)))   => self.emit_call_4_args(jit_helper_place_stay::<MACHO, SIZE> as *const() as usize, name, *dx, *dy),
+
+                Behavior::ReadAnchor(n)                 => self.emit_call_3_args(jit_helper_memory::<MACHO, SIZE> as *const() as usize, *n as i8, MemoryCode::ReadAnchor as i8),
+                Behavior::Read(n)                       => self.emit_call_3_args(jit_helper_memory::<MACHO, SIZE> as *const() as usize, *n as i8, MemoryCode::Read as i8),
+                Behavior::ReadAnd(n)                    => self.emit_call_3_args(jit_helper_memory::<MACHO, SIZE> as *const() as usize, *n as i8, MemoryCode::ReadAnd as i8),
+                Behavior::ReadXor(n)                    => self.emit_call_3_args(jit_helper_memory::<MACHO, SIZE> as *const() as usize, *n as i8, MemoryCode::ReadXor as i8),
+                Behavior::ReadOr(n)                     => self.emit_call_3_args(jit_helper_memory::<MACHO, SIZE> as *const() as usize, *n as i8, MemoryCode::ReadOr as i8),
+                Behavior::WriteAnchor(n)                => self.emit_call_3_args(jit_helper_memory::<MACHO, SIZE> as *const() as usize, *n as i8, MemoryCode::WriteAnchor as i8),
+                Behavior::Write(n)                      => self.emit_call_3_args(jit_helper_memory::<MACHO, SIZE> as *const() as usize, *n as i8, MemoryCode::Write as i8),
+                
+                Behavior::Piece(name)                   => self.emit_call_string_helper(jit_helper_piece::<MACHO, SIZE> as *const() as usize, name),
+
+                Behavior::IfState((state_name, value))  => self.emit_call_4_args(jit_helper_if_state::<MACHO, SIZE> as *const() as usize, state_name, *value as i8, 0),
+                Behavior::SetState((state_name, value)) => self.emit_call_4_args(jit_helper_set_state::<MACHO, SIZE> as *const() as usize, state_name, *value as i8, 0),
+
+                Behavior::ThenPlus => (), // Not implemented
+                Behavior::ThenBar => (), // Not implemented
 
                 Behavior::ColorOn((color_name, (dx, dy))) => {
                     if color_name == &"white" {
-                        self.emit_call_3_args(jit_helper_color_on_white::<MACHO, IMPRISONED, SIZE> as *const() as usize, *dx, *dy);
+                        self.emit_call_3_args(jit_helper_color_on_white::<MACHO, SIZE> as *const() as usize, *dx, *dy);
                     }
                     else {
-                        self.emit_call_3_args(jit_helper_color_on_black::<MACHO, IMPRISONED, SIZE> as *const() as usize, *dx, *dy);
+                        self.emit_call_3_args(jit_helper_color_on_black::<MACHO, SIZE> as *const() as usize, *dx, *dy);
                     }
                 }
-                Behavior::Friendly((dx, dy)) => self.emit_call_3_args(jit_helper_is_friendly::<MACHO, IMPRISONED, SIZE> as *const() as usize, *dx, *dy),
-                Behavior::Enemy((dx, dy)) => self.emit_call_3_args(jit_helper_is_enemy::<MACHO, IMPRISONED, SIZE> as *const() as usize, *dx, *dy),
                 Behavior::Color(color_name) => {
                     if color_name == &"white" {
-                        self.emit_call_native(jit_helper_color_white::<MACHO, IMPRISONED, SIZE> as *const() as usize);
+                        self.emit_call_native(jit_helper_color_white::<MACHO, SIZE> as *const() as usize);
                     }
                     else {
-                        self.emit_call_native(jit_helper_color_black::<MACHO, IMPRISONED, SIZE> as *const() as usize);
+                        self.emit_call_native(jit_helper_color_black::<MACHO, SIZE> as *const() as usize);
                     }
-                }
-                Behavior::Piece(name) => {
-                    self.emit_call_string_helper(jit_helper_piece::<MACHO, IMPRISONED, SIZE> as *const() as usize, name);
                 }
                 Behavior::Transition(name) => {
                     if name.len() == 0 {
-                        self.emit_call_native(jit_helper_transition_erase::<MACHO, IMPRISONED, SIZE> as *const() as usize);
+                        self.emit_call_native(jit_helper_transition_erase::<MACHO, SIZE> as *const() as usize);
                     }
                     else {
-                        self.emit_call_string_helper(jit_helper_transition::<MACHO, IMPRISONED, SIZE> as *const() as usize, name);
+                        self.emit_call_string_helper(jit_helper_transition::<MACHO, SIZE> as *const() as usize, name);
                     }
                 }
-                Behavior::PieceOn((name, (dx, dy))) => {
-                    self.emit_call_4_args(jit_helper_piece_on::<MACHO, IMPRISONED, SIZE> as *const() as usize, name, *dx, *dy);
-                }
-                Behavior::PlaceMove((name, (dx, dy))) => {
-                    self.emit_call_4_args(jit_helper_place_move::<MACHO, IMPRISONED, SIZE> as *const() as usize, name, *dx, *dy);
-                }
-                Behavior::PlaceStay((name, (dx, dy))) => {
-                    self.emit_call_4_args(jit_helper_place_stay::<MACHO, IMPRISONED, SIZE> as *const() as usize, name, *dx, *dy);
-                }
-                Behavior::Not => {
-                    self.emit_call_native(jit_helper_not::<MACHO, IMPRISONED, SIZE> as *const() as usize);
-                }
+
                 Behavior::BlockOpen => {
                     let close_idx = block_close_targets[i].unwrap_or(chain.len()) as u64;
-                    self.emit_call_block_open(jit_helper_block_open::<MACHO, IMPRISONED, SIZE> as *const() as usize, close_idx);
+                    self.emit_call_block_open(jit_helper_block_open::<MACHO, SIZE> as *const() as usize, close_idx);
                 }
                 Behavior::BlockClose => {
-                    self.emit_call_native(jit_helper_block_close::<MACHO, IMPRISONED, SIZE> as *const() as usize);
+                    self.emit_call_native(jit_helper_block_close::<MACHO, SIZE> as *const() as usize);
                 }
                 Behavior::Do => {
                     let next_is_while = if let Some(Behavior::While) = chain.get(i + 1) { true } else { false };
                     if !next_is_while {
-                        self.emit_call_native(rust_helper_do::<MACHO, IMPRISONED, SIZE> as *const() as usize);
+                        self.emit_call_native(rust_helper_do::<MACHO, SIZE> as *const() as usize);
                     }
                 }
                 Behavior::While => {
@@ -514,7 +555,7 @@ impl ChessemblyJitCompiler {
                         }
                     }
                     if let Some(do_idx) = do_index {
-                        self.emit_call_native(rust_helper_while_check::<MACHO, IMPRISONED, SIZE> as *const() as usize);
+                        self.emit_call_native(rust_helper_while_check::<MACHO, SIZE> as *const() as usize);
                         self.emit(&[0x84, 0xc0]); // test al, al
                         // jnz do_idx (Do 시작점으로 점프)
                         self.emit(&[0x0f, 0x85, 0x00, 0x00, 0x00, 0x00]);
@@ -524,14 +565,14 @@ impl ChessemblyJitCompiler {
                             target_label_id: do_idx as u32,
                         });
                     }
-                    self.emit_call_native(rust_helper_while_exit::<MACHO, IMPRISONED, SIZE> as *const() as usize);
+                    self.emit_call_native(rust_helper_while_exit::<MACHO, SIZE> as *const() as usize);
                 }
                 Behavior::Label(label_id) => {
                     // 유니크한 레이블 네임스페이스 매핑
                     self.label_offsets.insert(*label_id as u32 + 10000, self.code.len());
                 }
                 Behavior::Jmp(label_id) => {
-                    self.emit_call_native(rust_helper_jmp_check::<MACHO, IMPRISONED, SIZE> as *const() as usize);
+                    self.emit_call_native(rust_helper_jmp_check::<MACHO, SIZE> as *const() as usize);
                     self.emit(&[0x84, 0xc0]); // test al, al
                     // jnz target_label
                     self.emit(&[0x0f, 0x85, 0x00, 0x00, 0x00, 0x00]);
@@ -541,11 +582,11 @@ impl ChessemblyJitCompiler {
                         source_inst_offset: patch_offset,
                         target_label_id: *label_id as u32 + 10000,
                     });
-                    self.emit_call_native(rust_helper_jmp_reset::<MACHO, IMPRISONED, SIZE> as *const() as usize);
+                    self.emit_call_native(rust_helper_jmp_reset::<MACHO, SIZE> as *const() as usize);
                 }
                 Behavior::Jne(label_id) => {
-                    self.emit_call_native(jit_helper_not::<MACHO, IMPRISONED, SIZE> as *const() as usize);
-                    self.emit_call_native(rust_helper_jmp_check::<MACHO, IMPRISONED, SIZE> as *const() as usize);
+                    self.emit_call_native(jit_helper_not::<MACHO, SIZE> as *const() as usize);
+                    self.emit_call_native(rust_helper_jmp_check::<MACHO, SIZE> as *const() as usize);
                     self.emit(&[0x84, 0xc0]); // test al, al
                     // jnz target_label
                     self.emit(&[0x0f, 0x85, 0x00, 0x00, 0x00, 0x00]);
@@ -555,7 +596,7 @@ impl ChessemblyJitCompiler {
                         source_inst_offset: patch_offset,
                         target_label_id: *label_id as u32 + 10000,
                     });
-                    self.emit_call_native(rust_helper_jmp_reset::<MACHO, IMPRISONED, SIZE> as *const() as usize);
+                    self.emit_call_native(rust_helper_jmp_reset::<MACHO, SIZE> as *const() as usize);
                 }
                 Behavior::Repeat(n) => {
                     let target_idx = (i as isize - *n as isize) as u32;
@@ -576,7 +617,6 @@ impl ChessemblyJitCompiler {
                         target_label_id: epilogue_label_id
                     });
                 }
-                _ => {}
             }
         }
 
@@ -625,12 +665,12 @@ pub struct CompiledChain {
 }
 
 impl CompiledChain {
-    pub unsafe fn execute<'a, const MACHO: bool, const IMPRISONED: bool, const SIZE: usize>(&self, ctx: &mut JitContext<'a, MACHO, IMPRISONED, SIZE>) {
-        let func: extern "C" fn(*mut JitContext<'a, MACHO, IMPRISONED, SIZE>) = mem::transmute(self.ptr);
+    pub unsafe fn execute<'a, const MACHO: bool, const SIZE: usize>(&self, ctx: &mut JitContext<'a, MACHO, SIZE>) {
+        let func: extern "C" fn(*mut JitContext<'a, MACHO, SIZE>) = mem::transmute(self.ptr);
         func(ctx);
     }
 
-    pub fn execute_from<'a, const MACHO: bool, const IMPRISONED: bool, const SIZE: usize>(&self, board: &Board<'a, MACHO, IMPRISONED, SIZE>, start_pos: Position, nodes: &mut Vec<ChessMove<'a>>, check_danger: bool) {
+    pub fn execute_from<'a, const MACHO: bool, const SIZE: usize>(&self, board: &Board<'a, MACHO, SIZE>, start_pos: Position, nodes: &mut Vec<ChessMove<'a>>, check_danger: bool) {
         let mut ctx = JitContext::new(board, start_pos, nodes, check_danger);
 
         unsafe {
@@ -733,7 +773,7 @@ pub fn test(script_str: &str, board_str: &str) {
     println!("컴파일 소요 시간: {:?}", duration);
 
     let script: crate::chessembly::ChessemblyCompiled = crate::chessembly::ChessemblyCompiled::new();
-    let mut board: Board<false, false, TEST_BOARD_SIZE> = Board::<false, false, 8>::from_str(board_str, &script);
+    let mut board: Board<false, TEST_BOARD_SIZE> = Board::<false, 8>::from_str(board_str, &script);
     let mut nodes = Vec::new();
     // let mut ctx = JitContext::new(&board, start_pos, &mut nodes);
     let start2 = Instant::now();
