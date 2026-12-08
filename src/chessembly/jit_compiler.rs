@@ -814,6 +814,9 @@ pub fn test(script_str: &str, board_str: &str) {
             if nodes.iter().any(|node| node.get_dest() == (x as u8, y as u8)) {
                 print!("* ");
             }
+            else if nodes.iter().any(|node| node.get_take() == (x as u8, y as u8)) {
+                print!("* ");
+            }
             else if let Some(p) = board.piece_on(&(x as u8, y as u8)) {
                 print!("{} ", &p[..1]);
             }

@@ -77,9 +77,48 @@ fn encode_board_response<'a, const MACHO: bool, const SIZE: usize>(
 
 #[tokio::main]
 async fn main() {
-    let board_str = "......../......../......../..B..n../......../......../......../......../";
+    let board_str = "......../......../......../..B.N.n./......../......../......../......../";
     chessembly::jit_compiler::test("
-        piece(bishop) do take(1, 0) enemy(0, 0) not while jump(1, 0) repeat(1);
+        piece(bishop) catch(0, 2);
+        piece(bishop) catch(0, 3);
+        piece(bishop) catch(0, 4);
+        piece(bishop) catch(0, 5);
+        piece(bishop) catch(2, 2);
+        piece(bishop) catch(3, 3);
+        piece(bishop) catch(4, 4);
+        piece(bishop) catch(5, 5);
+        piece(bishop) catch(2, 0);
+        piece(bishop) catch(3, 0);
+        piece(bishop) catch(4, 0);
+        piece(bishop) catch(5, 0);
+        piece(bishop) catch(2, -2);
+        piece(bishop) catch(3, -3);
+        piece(bishop) catch(4, -4);
+        piece(bishop) catch(5, -5);
+        piece(bishop) catch(0, -2);
+        piece(bishop) catch(0, -3);
+        piece(bishop) catch(0, -4);
+        piece(bishop) catch(0, -5);
+        piece(bishop) catch(-2, -2);
+        piece(bishop) catch(-3, -3);
+        piece(bishop) catch(-4, -4);
+        piece(bishop) catch(-5, -5);
+        piece(bishop) catch(-2, 0);
+        piece(bishop) catch(-3, 0);
+        piece(bishop) catch(-4, 0);
+        piece(bishop) catch(-5, 0);
+        piece(bishop) catch(-2, 2);
+        piece(bishop) catch(-3, 3);
+        piece(bishop) catch(-4, 4);
+        piece(bishop) catch(-5, 5);
+        piece(bishop) move(0, 1);
+        piece(bishop) move(1, 1);
+        piece(bishop) move(1, 0);
+        piece(bishop) move(1, -1);
+        piece(bishop) move(0, -1);
+        piece(bishop) move(-1, -1);
+        piece(bishop) move(-1, 0);
+        piece(bishop) move(-1, 1);
     ", board_str);
 
     tracing_subscriber::fmt()

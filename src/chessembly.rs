@@ -118,6 +118,14 @@ impl<'a> ChessMove<'a> {
             ChessMove::Multiple(v) => v[0].move_to
         }
     }
+    
+    #[inline]
+    pub fn get_take(&self) -> Position {
+        match self {
+            ChessMove::Single(n) => n.take,
+            ChessMove::Multiple(v) => v[0].take
+        }
+    }
 
     // Get the promotion piece (maybe).
     #[inline]
