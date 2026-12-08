@@ -97,6 +97,22 @@ impl<'a> ChessMove<'a> {
         }
     }
 
+    #[inline]
+    pub fn get_take(&self) -> Position {
+        match self {
+            ChessMove::Single(n) => n.take,
+            ChessMove::Multiple(v) => v[0].take
+        }
+    }
+
+    #[inline]
+    pub fn get_type(&self) -> MoveType {
+        match self {
+            ChessMove::Single(n) => n.move_type,
+            ChessMove::Multiple(v) => v[0].move_type
+        }
+    }
+
     // Get the promotion piece (maybe).
     #[inline]
     pub fn get_promotion(&self) -> &Option<&'a str> {

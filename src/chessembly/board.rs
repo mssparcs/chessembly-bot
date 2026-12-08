@@ -316,7 +316,9 @@ impl<'a, const MACHO: bool, const SIZE: usize> Board<'a, MACHO, SIZE> {
                     })
                 })
                 .unwrap_or_else(|| ret.at(node.from).clone());
-            *ret.at_mut(node.from) = PieceSpan::Empty;
+            if node.from != node.move_to {
+                *ret.at_mut(node.from) = PieceSpan::Empty;
+            }
         }
 
         if let Some(state_changes) = &node.state_change {

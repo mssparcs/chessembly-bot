@@ -279,10 +279,8 @@ async fn run_engine(headers: HeaderMap) -> impl IntoResponse {
         board_state: board_state,
         turn: turn
     };
-    println!("{:?}", compiled);
 
     if let Some(to_evaluate) = headers.get("Target") {
-        println!("{:?}", to_evaluate);
         let Ok(to_evaluate_str) = to_evaluate.to_str() else {
             return (StatusCode::OK, "asdf").into_response();
         };

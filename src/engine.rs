@@ -405,7 +405,7 @@ pub mod game_logic {
             score += self.static_exchange_evaluation_move(m);
 
             // 3. 캡처 (MVV-LVA)
-            if let Some(victim) = self.piece_on(&m.get_dest()) {
+            if let Some(victim) = self.piece_on(&m.get_take()) {
                 let attacker = self.piece_on(&m.get_source()).unwrap_or("pawn");
                 score += heuristics::score_capture_mvv_lva(attacker, victim);
             }
@@ -432,12 +432,12 @@ pub mod game_logic {
         }
 
         fn is_capture(&self, m: &Self::Move) -> bool {
-            self.piece_on(&m.get_dest()).is_some() || m.get_promotion().is_some()
+            self.piece_on(&m.get_take()).is_some() || m.get_promotion().is_some()
         }
 
         fn loud_move_gain(&self, m: &Self::Move) -> i32 {
             let mut gain = 0i32;
-            if let Some(victim) = self.piece_on(&m.get_dest()) {
+            if let Some(victim) = self.piece_on(&m.get_take()) {
                 gain += heuristics::get_piece_value(victim);
             }
             if let Some(promo) = m.get_promotion() {
@@ -448,7 +448,7 @@ pub mod game_logic {
         }
 
         fn static_exchange_evaluation_move(&self, m: &Self::Move) -> i32 {
-            self.static_exchange_evaluation(m.get_source(), m.get_dest())
+            self.static_exchange_evaluation(m.get_source(), m.get_take())
         }
     }
 
