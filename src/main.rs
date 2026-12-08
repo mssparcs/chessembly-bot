@@ -181,8 +181,7 @@ async fn run_engine(headers: HeaderMap) -> impl IntoResponse {
     };
 
     let board_size = headers.get("Board-Size").map(|b| b.to_str().map(|x| x.parse::<u8>().unwrap_or(8)).unwrap_or(8)).unwrap_or(8);
-    println!("{:?}", board_size);
-    
+
     let Ok(depth) = depth_header_str.to_str().map(|x| x.parse::<u8>().unwrap_or(3)) else {
         return (StatusCode::OK, "asdf").into_response();
     };
@@ -280,8 +279,10 @@ async fn run_engine(headers: HeaderMap) -> impl IntoResponse {
         board_state: board_state,
         turn: turn
     };
+    println!("{:?}", compiled);
 
     if let Some(to_evaluate) = headers.get("Target") {
+        println!("{:?}", to_evaluate);
         let Ok(to_evaluate_str) = to_evaluate.to_str() else {
             return (StatusCode::OK, "asdf").into_response();
         };
@@ -302,7 +303,8 @@ async fn run_engine(headers: HeaderMap) -> impl IntoResponse {
                 let Some(played_move) = moves.iter().find(|node| node.get_source() == from && node.get_dest() == position) else {
                     return (StatusCode::OK, "asdf").into_response();
                 };
-                let result = chessembly_bot::analyze::analyze_move(&mut board, played_move, 4);        
+                let result = chessembly_bot::analyze::analyze_move(&mut board, played_move, 3);
+                // let result = chessembly_bot::analyze::analyze_move(&mut board, played_move, 1);
                 
                 return (StatusCode::OK, Json(result)).into_response();
             }
