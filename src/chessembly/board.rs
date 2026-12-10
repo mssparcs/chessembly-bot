@@ -296,7 +296,7 @@ impl<'a, const MACHO: bool, const SIZE: usize> Board<'a, MACHO, SIZE> {
             }
         }
     }
-
+    
     pub fn make_move_new_nc(&self, node: &ChessMove<'a>, decide: bool) -> Board<'a, MACHO, SIZE> {
         let mut ret = self.clone_without_dp();
 

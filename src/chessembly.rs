@@ -10,7 +10,7 @@ use serde::Serialize;
 mod game_script;
 
 use crate::chessembly::behavior::BehaviorChain;
-use crate::chessembly::jit_compiler::{ChessemblyJitCompiler, CompiledChain};
+use crate::chessembly::jit_compiler::{ChessemblyJitCompiler, CompiledChain, JitContext};
 
 #[derive(Copy, Clone, PartialEq, PartialOrd, Eq, Ord, Debug, Hash)]
 pub enum GameResult {
@@ -515,22 +515,35 @@ impl ChessemblyCompiled {
         check_danger: bool,
     ) -> Result<Vec<ChessMove<'a>>, ()> {
         let mut nodes: Vec<ChessMove> = Vec::new();
+        let mut ctx = JitContext::new(board, (0, 0), &mut nodes, check_danger);
 
         for compiled in &self.compiled_chains {
             if let Some(_) = board.color_on(position) {
-                compiled.execute_from(&board, *position, &mut nodes, check_danger);
+                // compiled.execute_from(&board, *position, &mut nodes, check_danger);
+
+                ctx.local_recycle(*position);
+                unsafe {
+                    compiled.execute(&mut ctx);
+                }
             }
             else {
                 return Err(());
             }
         }
+        
+        if nodes.len() == 0 {
+            for compiled in &self.precompiled_units {
+                if let Some(_) = board.color_on(position) {
+                    ctx.local_recycle(*position);
+                    unsafe {
+                        compiled.execute(&mut ctx);
+                    }
 
-        for compiled in &self.precompiled_units {
-            if let Some(_) = board.color_on(position) {
-                compiled.execute_from(&board, *position, &mut nodes, check_danger);
-            }
-            else {
-                return Err(());
+                    // compiled.execute_from(&board, *position, &mut nodes, check_danger);
+                }
+                else {
+                    return Err(());
+                }
             }
         }
 

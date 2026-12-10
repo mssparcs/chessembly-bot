@@ -110,6 +110,45 @@ impl<'a, const MACHO: bool, const SIZE: usize> JitContext<'a, MACHO, SIZE> {
         }
     }
 
+    pub fn local_recycle(&mut self, start_pos: Position) {
+        let mut pos_cols = [0; 32];
+        let mut pos_rows = [0; 32];
+        pos_cols[0] = start_pos.0 as u64;
+        pos_rows[0] = start_pos.1 as u64;
+
+        let mut states = [0; 32];
+        states[0] = 1; // states 초기값 true 로딩
+
+        self.start_pos_col = start_pos.0 as u64;
+        self.start_pos_row = start_pos.1 as u64;
+        self.position_stack_cols = pos_cols;
+        self.position_stack_rows = pos_rows;
+        self.position_stack_closes = [0; 32];
+        self.position_stack_len = 1;
+        // self.take_stack_cols = [0; 32];
+        // self.take_stack_rows = [0; 32];
+        self.take_stack_has_value = [0; 32];
+        self.take_stack_len = 1;
+        
+        self.multiple_stack_cols = [0; 32];
+        self.multiple_stack_rows = [0; 32];
+        self.multiple_stack_has_value = [0; 32];
+        self.multiple_stack_len = 1;
+
+        self.states = states;
+        self.states_len = 1;
+        self.transition_ptr = ptr::null();
+        self.transition_len = 0;
+        // self.state_change_keys = [ptr::null(); 32];
+        // self.state_change_key_lens = [0; 32];
+        // self.state_change_vals = [0; 32];
+        self.state_change_len = 0;
+
+        self.anchor_memory_x = [0; 16];
+        self.anchor_memory_y = [0; 16];
+        self.state_memory = 0;
+    }
+    
     fn current_position(&self) -> Position {
         let idx = (self.position_stack_len - 1) as usize;
         (self.position_stack_cols[idx] as u8, self.position_stack_rows[idx] as u8)

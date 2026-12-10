@@ -77,7 +77,7 @@ fn encode_board_response<'a, const MACHO: bool, const SIZE: usize>(
 
 #[tokio::main]
 async fn main() {
-    let board_str = "......../......../......../..B.N.n./......../......../......../......../";
+    let board_str = "......../......../......../..B...../......../......../......../......../";
     chessembly::jit_compiler::test("
         piece(bishop) catch(0, 2);
         piece(bishop) catch(0, 3);
