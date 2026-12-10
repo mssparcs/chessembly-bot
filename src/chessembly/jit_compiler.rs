@@ -209,6 +209,11 @@ impl<'a, const MACHO: bool, const SIZE: usize> JitContext<'a, MACHO, SIZE> {
             self.state_memory |= 1 << n;
         }
     }
+
+    pub fn extend_nodes(&mut self, nodes: Vec<ChessMove<'a>>) {
+        let self_nodes = unsafe { &mut *self.nodes };
+        self_nodes.extend(nodes);
+    }
 }
 
 // ------------------------------------------

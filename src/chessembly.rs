@@ -160,7 +160,8 @@ enum WallCollision {
 pub struct MoveGen {}
 
 impl MoveGen {
-    pub fn get_all_moves<'a, const MACHO: bool, const SIZE: usize>(board: &Board<'a, MACHO, SIZE>, turn: Color, check_danger: bool) -> Vec<ChessMove<'a>> {
+    // pub fn get_all_moves<'a, const MACHO: bool, const SIZE: usize>(board: &Board<'a, MACHO, SIZE>, turn: Color, check_danger: bool) -> Vec<ChessMove<'a>> {
+    pub fn get_all_moves_slow<'a, const MACHO: bool, const SIZE: usize>(board: &Board<'a, MACHO, SIZE>, turn: Color, check_danger: bool) -> Vec<ChessMove<'a>> {
         let mut ret = Vec::new();
         for j in 0..board.get_height() {
             for i in 0..board.get_width() {
@@ -180,6 +181,28 @@ impl MoveGen {
                     }
                 }
             }
+        }
+        ret
+    }
+
+    // pub fn get_all_moves_fast<'a, const MACHO: bool, const SIZE: usize>(board: &Board<'a, MACHO, SIZE>, turn: Color, check_danger: bool) -> Vec<ChessMove<'a>> {
+    pub fn get_all_moves<'a, const MACHO: bool, const SIZE: usize>(board: &Board<'a, MACHO, SIZE>, turn: Color, check_danger: bool) -> Vec<ChessMove<'a>> {
+        let mut ret = Vec::new();
+        let mut ctx = JitContext::new(board, (0, 0), &mut ret, check_danger);
+        for j in 0..board.get_height() {
+            for i in 0..board.get_width() {
+                if board.color_on(&(i as u8, j as u8)) == Some(turn) {
+                    board.script.get_moves_with_ctx::<MACHO, SIZE>(
+                        board,
+                        &(i as u8, j as u8),
+                        check_danger,
+                        &mut ctx
+                    );
+                }
+            }
+        }
+        if check_danger || MACHO {
+            return board.script.filter_nodes::<MACHO, SIZE>(ret, board);
         }
         ret
     }
@@ -517,37 +540,55 @@ impl ChessemblyCompiled {
         let mut nodes: Vec<ChessMove> = Vec::new();
         let mut ctx = JitContext::new(board, (0, 0), &mut nodes, check_danger);
 
-        for compiled in &self.compiled_chains {
-            if let Some(_) = board.color_on(position) {
-                // compiled.execute_from(&board, *position, &mut nodes, check_danger);
+        if let Some(_) = board.color_on(position) { }
+        else {
+            return Err(());
+        }
 
-                ctx.local_recycle(*position);
-                unsafe {
-                    compiled.execute(&mut ctx);
-                }
-            }
-            else {
-                return Err(());
+        for compiled in &self.compiled_chains {
+            ctx.local_recycle(*position);
+            unsafe {
+                compiled.execute(&mut ctx);
             }
         }
         
         if nodes.len() == 0 {
             for compiled in &self.precompiled_units {
-                if let Some(_) = board.color_on(position) {
-                    ctx.local_recycle(*position);
-                    unsafe {
-                        compiled.execute(&mut ctx);
-                    }
-
-                    // compiled.execute_from(&board, *position, &mut nodes, check_danger);
-                }
-                else {
-                    return Err(());
+                ctx.local_recycle(*position);
+                unsafe {
+                    compiled.execute(&mut ctx);
                 }
             }
         }
 
         Ok(nodes)
+    }
+
+    pub fn generate_moves_with_ctx<'a, const MACHO: bool, const SIZE: usize>(
+        &self,
+        position: &Position,
+        ctx: &mut JitContext<'a, MACHO, SIZE>,
+    ) {
+        let n0 = unsafe { ctx.nodes.as_ref().iter().len() };
+        for compiled in &self.compiled_chains {
+            ctx.local_recycle(*position);
+            unsafe {
+                compiled.execute(ctx);
+            }
+        }
+        
+        if unsafe { ctx.nodes.as_ref().iter().len() } == n0 {
+            for compiled in &self.precompiled_units {
+                ctx.local_recycle(*position);
+                unsafe {
+                    compiled.execute(ctx);
+                }
+
+                if unsafe { ctx.nodes.as_ref().iter().len() } > n0 {
+                    return;
+                }
+            }
+        }
     }
 
     pub fn filter_nodes<'a, const MACHO: bool, const SIZE: usize>(&self, nodes: Vec<ChessMove<'a>>, board: &Board<'a, MACHO, SIZE>) -> Vec<ChessMove<'a>> {
@@ -617,6 +658,31 @@ impl ChessemblyCompiled {
                 let ret = self.generate_moves::<MACHO, SIZE>(board, position, check_danger);
                 ret.unwrap_or(Vec::new())
             }
+        }
+    }
+
+    pub fn get_moves_with_ctx<'a, const MACHO: bool, const SIZE: usize>(&self, board: &Board<'a, MACHO, SIZE>, position: &Position, check_danger: bool, ctx: &mut JitContext<'a, MACHO, SIZE>) {
+        let piece_on = board.piece_on(position);
+        let Some(piece) = piece_on else {
+            return;
+        };
+
+        match piece {
+            "pawn" => ctx.extend_nodes(self.generate_pawn_moves::<MACHO, SIZE>(board, position)),
+            "king" => {
+                let danger_zones = if check_danger { MoveGen::get_danger_zones_bit::<MACHO, SIZE>(board, board.color_on(position).unwrap().invert()) } else { 0 };
+                let ret = self.generate_king_moves::<MACHO, SIZE>(board, position, danger_zones);
+                ctx.extend_nodes(ret);
+            },
+            "rook" => ctx.extend_nodes(self.generate_rook_moves::<MACHO, SIZE>(board, position)),
+            "beacon" => ctx.extend_nodes(self.generate_beacon_moves::<MACHO, SIZE>(board, position)),
+            "chameleon" => ctx.extend_nodes(self.generate_chameleon_moves::<MACHO, SIZE>(board, position)),
+            "mirrored-pawn" => ctx.extend_nodes(self.generate_mirrored_moves::<MACHO, SIZE>(board, position, "mirrored-pawn")),
+            "mirrored-bishop" => ctx.extend_nodes(self.generate_mirrored_moves::<MACHO, SIZE>(board, position, "mirrored-bishop")),
+            "mirrored-rook" => ctx.extend_nodes(self.generate_mirrored_moves::<MACHO, SIZE>(board, position, "mirrored-rook")),
+            "mirrored-knight" => ctx.extend_nodes(self.generate_mirrored_moves::<MACHO, SIZE>(board, position, "mirrored-knight")),
+            "mirrored-queen" => ctx.extend_nodes(self.generate_mirrored_moves::<MACHO, SIZE>(board, position, "mirrored-queen")),
+            _ => self.generate_moves_with_ctx::<MACHO, SIZE>(position, ctx)
         }
     }
 }
