@@ -204,7 +204,8 @@ pub extern "C" fn jit_helper_check<'a, const MACHO: bool, const SIZE: usize>(ctx
     let board = unsafe { &*ctx.board };
     let color_on_start = board.color_on(&(ctx.start_pos_col as u8, ctx.start_pos_row as u8)).unwrap();
 
-    let danger_zones = MoveGen::get_danger_zones::<MACHO, SIZE>(board, color_on_start);
+    // let danger_zones = MoveGen::get_danger_zones::<MACHO, SIZE>(board, color_on_start);
+    let danger_zones = MoveGen::get_danger_zones::<MACHO, SIZE>(&mut board.clone(), color_on_start); // ??????
     let is_check = danger_zones
         .iter()
         .any(|x| board.piece_on(x) == Some("king"));
@@ -216,7 +217,8 @@ pub extern "C" fn jit_helper_danger<'a, const MACHO: bool, const SIZE: usize>(ct
     let ctx = unsafe { &mut *ctx_ptr };
     let board = unsafe { &*ctx.board };
     let color_on_start = board.color_on(&(ctx.start_pos_col as u8, ctx.start_pos_row as u8)).unwrap();
-    let danger_zones = MoveGen::get_danger_zones::<MACHO, SIZE>(board, color_on_start);
+    // let danger_zones = MoveGen::get_danger_zones::<MACHO, SIZE>(&mut board.clone(), color_on_start);
+    let danger_zones = MoveGen::get_danger_zones::<MACHO, SIZE>(&mut board.clone(), color_on_start); // ??????
     let current_pos = ctx.current_position();
     let nx = current_pos.0 as i8 + dx * color_on_start.i8d();
     let ny = current_pos.1 as i8 - dy * color_on_start.i8d();

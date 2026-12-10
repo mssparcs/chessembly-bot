@@ -29,12 +29,15 @@ pub struct Board<'a, const MACHO: bool, const SIZE: usize> {
     pub board_state: BothBoardState<'a>,
     pub turn: Color,
     pub script: &'a ChessemblyCompiled,
-    pub status: BoardStatus
+    pub status: BoardStatus,
+    
+    pub dp: HashMap<Position, Vec<ChessMove<'a>>>,
 }
 
 impl<'a, const MACHO: bool, const SIZE: usize> Board<'a, MACHO, SIZE> {
     pub fn from_str(placement: &str, script: &'a ChessemblyCompiled) -> Board<'a, MACHO, SIZE> {
         let mut ret = Board {
+            dp: HashMap::new(),
             board: [[PieceSpan::Empty; SIZE]; SIZE],
             board_state: BothBoardState {
                 black: BoardState {
@@ -107,6 +110,7 @@ impl<'a, const MACHO: bool, const SIZE: usize> Board<'a, MACHO, SIZE> {
             script,
             turn: Color::White,
             status: BoardStatus::Ongoing,
+            dp: HashMap::new()
         }
     }
 
@@ -175,6 +179,7 @@ impl<'a, const MACHO: bool, const SIZE: usize> Board<'a, MACHO, SIZE> {
             script,
             turn: Color::White,
             status: BoardStatus::Ongoing,
+            dp: HashMap::new()
         }
     }
 
@@ -223,7 +228,8 @@ impl<'a, const MACHO: bool, const SIZE: usize> Board<'a, MACHO, SIZE> {
             board_state: self.board_state.clone(),
             turn: self.turn,
             script: self.script,
-            status: self.status
+            status: self.status,
+            dp: HashMap::new()
         }
     }
 

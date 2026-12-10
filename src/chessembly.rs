@@ -160,8 +160,8 @@ enum WallCollision {
 pub struct MoveGen {}
 
 impl MoveGen {
-    // pub fn get_all_moves<'a, const MACHO: bool, const SIZE: usize>(board: &Board<'a, MACHO, SIZE>, turn: Color, check_danger: bool) -> Vec<ChessMove<'a>> {
-    pub fn get_all_moves_slow<'a, const MACHO: bool, const SIZE: usize>(board: &Board<'a, MACHO, SIZE>, turn: Color, check_danger: bool) -> Vec<ChessMove<'a>> {
+    pub fn get_all_moves<'a, const MACHO: bool, const SIZE: usize>(board: &mut Board<'a, MACHO, SIZE>, turn: Color, check_danger: bool) -> Vec<ChessMove<'a>> {
+    // pub fn get_all_moves_slow<'a, const MACHO: bool, const SIZE: usize>(board: &mut Board<'a, MACHO, SIZE>, turn: Color, check_danger: bool) -> Vec<ChessMove<'a>> {
         let mut ret = Vec::new();
         for j in 0..board.get_height() {
             for i in 0..board.get_width() {
@@ -185,8 +185,8 @@ impl MoveGen {
         ret
     }
 
-    // pub fn get_all_moves_fast<'a, const MACHO: bool, const SIZE: usize>(board: &Board<'a, MACHO, SIZE>, turn: Color, check_danger: bool) -> Vec<ChessMove<'a>> {
-    pub fn get_all_moves<'a, const MACHO: bool, const SIZE: usize>(board: &Board<'a, MACHO, SIZE>, turn: Color, check_danger: bool) -> Vec<ChessMove<'a>> {
+    pub fn get_all_moves_fast<'a, const MACHO: bool, const SIZE: usize>(board: &mut Board<'a, MACHO, SIZE>, turn: Color, check_danger: bool) -> Vec<ChessMove<'a>> {
+    // pub fn get_all_moves<'a, const MACHO: bool, const SIZE: usize>(board: &Board<'a, MACHO, SIZE>, turn: Color, check_danger: bool) -> Vec<ChessMove<'a>> {
         let mut ret = Vec::new();
         let mut ctx = JitContext::new(board, (0, 0), &mut ret, check_danger);
         for j in 0..board.get_height() {
@@ -207,7 +207,7 @@ impl MoveGen {
         ret
     }
 
-    pub fn has_any_moves<'a, const MACHO: bool, const SIZE: usize>(board: &Board<'a, MACHO, SIZE>, turn: Color, check_danger: bool) -> bool {
+    pub fn has_any_moves<'a, const MACHO: bool, const SIZE: usize>(board: &mut Board<'a, MACHO, SIZE>, turn: Color, check_danger: bool) -> bool {
         for j in 0..board.get_height() {
             for i in 0..board.get_width() {
                 if board.color_on(&(i as u8, j as u8)) == Some(turn) {
@@ -235,12 +235,12 @@ impl MoveGen {
     }
 
     #[inline]
-    pub fn new_legal<'a, const MACHO: bool, const SIZE: usize>(board: &Board<'a, MACHO, SIZE>) -> Vec<ChessMove<'a>> {
+    pub fn new_legal<'a, const MACHO: bool, const SIZE: usize>(board: &mut Board<'a, MACHO, SIZE>) -> Vec<ChessMove<'a>> {
         MoveGen::get_all_moves::<MACHO, SIZE>(board, board.side_to_move(), true)
     }
 
     #[inline]
-    pub fn get_danger_zones<const MACHO: bool, const SIZE: usize>(board: &Board<MACHO, SIZE>, enemy: Color) -> Vec<Position> {
+    pub fn get_danger_zones<const MACHO: bool, const SIZE: usize>(board: &mut Board<MACHO, SIZE>, enemy: Color) -> Vec<Position> {
         let mut ret = Vec::new();
         let all_moves = MoveGen::get_all_moves::<MACHO, SIZE>(board, enemy, false);
         for node in all_moves {
@@ -271,7 +271,7 @@ impl MoveGen {
         ret
     }
 
-    pub fn get_danger_zones_bit<const MACHO: bool, const SIZE: usize>(board: &Board<MACHO, SIZE>, enemy: Color) -> u64 {
+    pub fn get_danger_zones_bit<const MACHO: bool, const SIZE: usize>(board: &mut Board<MACHO, SIZE>, enemy: Color) -> u64 {
         let mut ret: u64 = 0;
         let all_moves = MoveGen::get_all_moves::<MACHO, SIZE>(board, enemy, false);
         for node in all_moves {
@@ -539,11 +539,8 @@ impl ChessemblyCompiled {
     ) -> Result<Vec<ChessMove<'a>>, ()> {
         let mut nodes: Vec<ChessMove> = Vec::new();
         let mut ctx = JitContext::new(board, (0, 0), &mut nodes, check_danger);
-
-        if let Some(_) = board.color_on(position) { }
-        else {
-            return Err(());
-        }
+        
+        let n0 = unsafe { ctx.nodes.as_ref().iter().len() };
 
         for compiled in &self.compiled_chains {
             ctx.local_recycle(*position);
@@ -557,6 +554,9 @@ impl ChessemblyCompiled {
                 ctx.local_recycle(*position);
                 unsafe {
                     compiled.execute(&mut ctx);
+                }
+                if unsafe { ctx.nodes.as_ref().iter().len() } > n0 {
+                    return Ok(nodes);
                 }
             }
         }
@@ -633,35 +633,76 @@ impl ChessemblyCompiled {
         }
     }
 
-    pub fn get_moves<'a, const MACHO: bool, const SIZE: usize>(&self, board: &Board<'a, MACHO, SIZE>, position: &Position, check_danger: bool) -> Vec<ChessMove<'a>> {
+    pub fn get_moves<'a, const MACHO: bool, const SIZE: usize>(&self, board: &mut Board<'a, MACHO, SIZE>, position: &Position, check_danger: bool) -> Vec<ChessMove<'a>> {
+        if let Some(cached) = board.dp.get(position) {
+            return cached.clone();
+        }
+        
         let piece_on = board.piece_on(position);
         let Some(piece) = piece_on else {
             return Vec::new()
         };
-        // worker::console_log!("{}", piece);
         match piece {
-            "pawn" => self.generate_pawn_moves::<MACHO, SIZE>(board, position),
+            "pawn" => {
+                let ret = self.generate_pawn_moves::<MACHO, SIZE>(board, position);
+                board.dp.insert((position.0, position.1), ret.clone());
+                ret
+            },
             "king" => {
                 let danger_zones = if check_danger { MoveGen::get_danger_zones_bit::<MACHO, SIZE>(board, board.color_on(position).unwrap().invert()) } else { 0 };
                 let ret = self.generate_king_moves::<MACHO, SIZE>(board, position, danger_zones);
+                board.dp.insert((position.0, position.1), ret.clone());
                 ret
             },
-            "rook" => self.generate_rook_moves::<MACHO, SIZE>(board, position),
-            "beacon" => self.generate_beacon_moves::<MACHO, SIZE>(board, position),
-            "chameleon" => self.generate_chameleon_moves::<MACHO, SIZE>(board, position),
-            "mirrored-pawn" => self.generate_mirrored_moves::<MACHO, SIZE>(board, position, "mirrored-pawn"),
-            "mirrored-bishop" => self.generate_mirrored_moves::<MACHO, SIZE>(board, position, "mirrored-bishop"),
-            "mirrored-rook" => self.generate_mirrored_moves::<MACHO, SIZE>(board, position, "mirrored-rook"),
-            "mirrored-knight" => self.generate_mirrored_moves::<MACHO, SIZE>(board, position, "mirrored-knight"),
-            "mirrored-queen" => self.generate_mirrored_moves::<MACHO, SIZE>(board, position, "mirrored-queen"),
+            "rook" => {
+                let ret = self.generate_rook_moves::<MACHO, SIZE>(board, position);
+                board.dp.insert((position.0, position.1), ret.clone());
+                ret
+            },
+            "beacon" => {
+                let ret = self.generate_beacon_moves::<MACHO, SIZE>(board, position);
+                board.dp.insert((position.0, position.1), ret.clone());
+                ret
+            },
+            "chameleon" => {
+                let ret = self.generate_chameleon_moves::<MACHO, SIZE>(board, position);
+                board.dp.insert((position.0, position.1), ret.clone());
+                ret
+            },
+            "mirrored-pawn" => {
+                let ret = self.generate_mirrored_moves::<MACHO, SIZE>(board, position, "mirrored-pawn");
+                board.dp.insert((position.0, position.1), ret.clone());
+                ret
+            },
+            "mirrored-bishop" => {
+                let ret = self.generate_mirrored_moves::<MACHO, SIZE>(board, position, "mirrored-bishop");
+                board.dp.insert((position.0, position.1), ret.clone());
+                ret
+            },
+            "mirrored-rook" => {
+                let ret = self.generate_mirrored_moves::<MACHO, SIZE>(board, position, "mirrored-rook");
+                board.dp.insert((position.0, position.1), ret.clone());
+                ret
+            },
+            "mirrored-knight" => {
+                let ret = self.generate_mirrored_moves::<MACHO, SIZE>(board, position, "mirrored-knight");
+                board.dp.insert((position.0, position.1), ret.clone());
+                ret
+            },
+            "mirrored-queen" => {
+                let ret = self.generate_mirrored_moves::<MACHO, SIZE>(board, position, "mirrored-queen");
+                board.dp.insert((position.0, position.1), ret.clone());
+                ret
+            },
             _ => {
                 let ret = self.generate_moves::<MACHO, SIZE>(board, position, check_danger);
+                board.dp.insert((position.0, position.1), ret.clone().unwrap_or_else(|_| Vec::new()));
                 ret.unwrap_or(Vec::new())
             }
         }
     }
 
-    pub fn get_moves_with_ctx<'a, const MACHO: bool, const SIZE: usize>(&self, board: &Board<'a, MACHO, SIZE>, position: &Position, check_danger: bool, ctx: &mut JitContext<'a, MACHO, SIZE>) {
+    pub fn get_moves_with_ctx<'a, const MACHO: bool, const SIZE: usize>(&self, board: &mut Board<'a, MACHO, SIZE>, position: &Position, check_danger: bool, ctx: &mut JitContext<'a, MACHO, SIZE>) {
         let piece_on = board.piece_on(position);
         let Some(piece) = piece_on else {
             return;
