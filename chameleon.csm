@@ -300,3 +300,46 @@ do
     label(4)
     take-move(1, -1)
 while;
+
+
+
+piece(eight-cannon) catch(0, 2);
+piece(eight-cannon) catch(0, 3);
+piece(eight-cannon) catch(0, 4);
+piece(eight-cannon) catch(0, 5);
+piece(eight-cannon) catch(2, 2);
+piece(eight-cannon) catch(3, 3);
+piece(eight-cannon) catch(4, 4);
+piece(eight-cannon) catch(5, 5);
+piece(eight-cannon) catch(2, 0);
+piece(eight-cannon) catch(3, 0);
+piece(eight-cannon) catch(4, 0);
+piece(eight-cannon) catch(5, 0);
+piece(eight-cannon) catch(2, -2);
+piece(eight-cannon) catch(3, -3);
+piece(eight-cannon) catch(4, -4);
+piece(eight-cannon) catch(5, -5);
+piece(eight-cannon) catch(0, -2);
+piece(eight-cannon) catch(0, -3);
+piece(eight-cannon) catch(0, -4);
+piece(eight-cannon) catch(0, -5);
+piece(eight-cannon) catch(-2, -2);
+piece(eight-cannon) catch(-3, -3);
+piece(eight-cannon) catch(-4, -4);
+piece(eight-cannon) catch(-5, -5);
+piece(eight-cannon) catch(-2, 0);
+piece(eight-cannon) catch(-3, 0);
+piece(eight-cannon) catch(-4, 0);
+piece(eight-cannon) catch(-5, 0);
+piece(eight-cannon) catch(-2, 2);
+piece(eight-cannon) catch(-3, 3);
+piece(eight-cannon) catch(-4, 4);
+piece(eight-cannon) catch(-5, 5);
+piece(eight-cannon) move(0, 1);
+piece(eight-cannon) move(1, 1);
+piece(eight-cannon) move(1, 0);
+piece(eight-cannon) move(1, -1);
+piece(eight-cannon) move(0, -1);
+piece(eight-cannon) move(-1, -1);
+piece(eight-cannon) move(-1, 0);
+piece(eight-cannon) move(-1, 1);
