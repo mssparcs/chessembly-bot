@@ -647,53 +647,119 @@ impl ChessemblyCompiled {
                 let ret = self.generate_pawn_moves::<MACHO, SIZE>(board, position);
                 board.dp.insert((position.0, position.1), ret.clone());
                 ret
-            },
+            }
             "king" => {
                 let danger_zones = if check_danger { MoveGen::get_danger_zones_bit::<MACHO, SIZE>(board, board.color_on(position).unwrap().invert()) } else { 0 };
                 let ret = self.generate_king_moves::<MACHO, SIZE>(board, position, danger_zones);
                 board.dp.insert((position.0, position.1), ret.clone());
                 ret
-            },
+            }
             "rook" => {
                 let ret = self.generate_rook_moves::<MACHO, SIZE>(board, position);
                 board.dp.insert((position.0, position.1), ret.clone());
                 ret
-            },
+            }
+            "knight" => {
+                let ret = self.generate_knight_moves::<MACHO, SIZE>(board, position);
+                board.dp.insert((position.0, position.1), ret.clone());
+                ret
+            }
+            "bishop" => {
+                let ret = self.generate_bishop_moves::<MACHO, SIZE>(board, position);
+                board.dp.insert((position.0, position.1), ret.clone());
+                ret
+            }
+            "queen" => {
+                let ret = self.generate_queen_moves::<MACHO, SIZE>(board, position);
+                board.dp.insert((position.0, position.1), ret.clone());
+                ret
+            }
+            "alfil" => {
+                let ret = self.generate_alfil_moves::<MACHO, SIZE>(board, position);
+                board.dp.insert((position.0, position.1), ret.clone());
+                ret
+            }
+            "amazon" => {
+                let ret = self.generate_amazon_moves::<MACHO, SIZE>(board, position);
+                board.dp.insert((position.0, position.1), ret.clone());
+                ret
+            }
+            "chancellor" => {
+                let ret = self.generate_chancellor_moves::<MACHO, SIZE>(board, position);
+                board.dp.insert((position.0, position.1), ret.clone());
+                ret
+            }
+            "archbishop" => {
+                let ret = self.generate_archbishop_moves::<MACHO, SIZE>(board, position);
+                board.dp.insert((position.0, position.1), ret.clone());
+                ret
+            }
+            "centaur" => {
+                let ret = self.generate_centaur_moves::<MACHO, SIZE>(board, position);
+                board.dp.insert((position.0, position.1), ret.clone());
+                ret
+            }
+            "zebra" => {
+                let ret = self.generate_ij_moves::<MACHO, SIZE>(board, position, 3, 2);
+                board.dp.insert((position.0, position.1), ret.clone());
+                ret
+            }
+            "giraffe" => {
+                let ret = self.generate_ij_moves::<MACHO, SIZE>(board, position, 4, 1);
+                board.dp.insert((position.0, position.1), ret.clone());
+                ret
+            }
+            "camel" => {
+                let ret = self.generate_ij_moves::<MACHO, SIZE>(board, position, 3, 1);
+                board.dp.insert((position.0, position.1), ret.clone());
+                ret
+            }
+            "windmill-rook" => {
+                let ret = self.generate_windmill_rook_moves::<MACHO, SIZE>(board, position);
+                board.dp.insert((position.0, position.1), ret.clone());
+                ret
+            }
+            "windmill-bishop" => {
+                let ret = self.generate_windmill_bishop_moves::<MACHO, SIZE>(board, position);
+                board.dp.insert((position.0, position.1), ret.clone());
+                ret
+            }
             "beacon" => {
                 let ret = self.generate_beacon_moves::<MACHO, SIZE>(board, position);
                 board.dp.insert((position.0, position.1), ret.clone());
                 ret
-            },
+            }
             "chameleon" => {
                 let ret = self.generate_chameleon_moves::<MACHO, SIZE>(board, position);
                 board.dp.insert((position.0, position.1), ret.clone());
                 ret
-            },
+            }
             "mirrored-pawn" => {
                 let ret = self.generate_mirrored_moves::<MACHO, SIZE>(board, position, "mirrored-pawn");
                 board.dp.insert((position.0, position.1), ret.clone());
                 ret
-            },
+            }
             "mirrored-bishop" => {
                 let ret = self.generate_mirrored_moves::<MACHO, SIZE>(board, position, "mirrored-bishop");
                 board.dp.insert((position.0, position.1), ret.clone());
                 ret
-            },
+            }
             "mirrored-rook" => {
                 let ret = self.generate_mirrored_moves::<MACHO, SIZE>(board, position, "mirrored-rook");
                 board.dp.insert((position.0, position.1), ret.clone());
                 ret
-            },
+            }
             "mirrored-knight" => {
                 let ret = self.generate_mirrored_moves::<MACHO, SIZE>(board, position, "mirrored-knight");
                 board.dp.insert((position.0, position.1), ret.clone());
                 ret
-            },
+            }
             "mirrored-queen" => {
                 let ret = self.generate_mirrored_moves::<MACHO, SIZE>(board, position, "mirrored-queen");
                 board.dp.insert((position.0, position.1), ret.clone());
                 ret
-            },
+            }
+            
             _ => {
                 let ret = self.generate_moves::<MACHO, SIZE>(board, position, check_danger);
                 board.dp.insert((position.0, position.1), ret.clone().unwrap_or_else(|_| Vec::new()));

@@ -694,4 +694,77 @@ impl ChessemblyCompiled {
             }
         }).collect()
     }
+
+    pub fn generate_alfil_moves<'a, const MACHO: bool, const SIZE: usize>(
+        &self,
+        board: &Board<'a, MACHO, SIZE>,
+        position: &Position,
+    ) -> Vec<ChessMove<'a>> {
+        let mut ret = Vec::new();
+        self.generate_ij_abs_take_move(&mut ret, board, position, &(2, 2));
+        self.generate_ij_abs_take_move(&mut ret, board, position, &(2, -2));
+        self.generate_ij_abs_take_move(&mut ret, board, position, &(-2, 2));
+        self.generate_ij_abs_take_move(&mut ret, board, position, &(-2, -2));
+        ret
+    }
+
+    pub fn generate_amazon_moves<'a, const MACHO: bool, const SIZE: usize>(
+        &self,
+        board: &mut Board<'a, MACHO, SIZE>,
+        position: &Position,
+    ) -> Vec<ChessMove<'a>> {
+        let mut moves = self.generate_knight_moves::<MACHO, SIZE>(board, position);
+        self.generate_ij_abs_take_move_slide(&mut moves, board, position, &(1, 0));
+        self.generate_ij_abs_take_move_slide(&mut moves, board, position, &(-1, 0));
+        self.generate_ij_abs_take_move_slide(&mut moves, board, position, &(0, 1));
+        self.generate_ij_abs_take_move_slide(&mut moves, board, position, &(0, -1));
+        self.generate_ij_abs_take_move_slide(&mut moves, board, position, &(1, 1));
+        self.generate_ij_abs_take_move_slide(&mut moves, board, position, &(1, -1));
+        self.generate_ij_abs_take_move_slide(&mut moves, board, position, &(-1, 1));
+        self.generate_ij_abs_take_move_slide(&mut moves, board, position, &(-1, -1));
+        moves
+    }
+
+    pub fn generate_centaur_moves<'a, const MACHO: bool, const SIZE: usize>(
+        &self,
+        board: &mut Board<'a, MACHO, SIZE>,
+        position: &Position,
+    ) -> Vec<ChessMove<'a>> {
+        let mut moves = self.generate_knight_moves::<MACHO, SIZE>(board, position);
+        self.generate_ij_abs_take_move(&mut moves, board, position, &(1, 0));
+        self.generate_ij_abs_take_move(&mut moves, board, position, &(-1, 0));
+        self.generate_ij_abs_take_move(&mut moves, board, position, &(0, 1));
+        self.generate_ij_abs_take_move(&mut moves, board, position, &(0, -1));
+        self.generate_ij_abs_take_move(&mut moves, board, position, &(1, 1));
+        self.generate_ij_abs_take_move(&mut moves, board, position, &(1, -1));
+        self.generate_ij_abs_take_move(&mut moves, board, position, &(-1, 1));
+        self.generate_ij_abs_take_move(&mut moves, board, position, &(-1, -1));
+        moves
+    }
+
+    pub fn generate_archbishop_moves<'a, const MACHO: bool, const SIZE: usize>(
+        &self,
+        board: &mut Board<'a, MACHO, SIZE>,
+        position: &Position,
+    ) -> Vec<ChessMove<'a>> {
+        let mut moves = self.generate_knight_moves::<MACHO, SIZE>(board, position);
+        self.generate_ij_abs_take_move_slide(&mut moves, board, position, &(1, 1));
+        self.generate_ij_abs_take_move_slide(&mut moves, board, position, &(1, -1));
+        self.generate_ij_abs_take_move_slide(&mut moves, board, position, &(-1, 1));
+        self.generate_ij_abs_take_move_slide(&mut moves, board, position, &(-1, -1));
+        moves
+    }
+
+    pub fn generate_chancellor_moves<'a, const MACHO: bool, const SIZE: usize>(
+        &self,
+        board: &mut Board<'a, MACHO, SIZE>,
+        position: &Position,
+    ) -> Vec<ChessMove<'a>> {
+        let mut moves = self.generate_knight_moves::<MACHO, SIZE>(board, position);
+        self.generate_ij_abs_take_move_slide(&mut moves, board, position, &(1, 0));
+        self.generate_ij_abs_take_move_slide(&mut moves, board, position, &(-1, 0));
+        self.generate_ij_abs_take_move_slide(&mut moves, board, position, &(0, 1));
+        self.generate_ij_abs_take_move_slide(&mut moves, board, position, &(0, -1));
+        moves
+    }
 }
