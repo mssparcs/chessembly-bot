@@ -1,6 +1,6 @@
 use crate::chessembly::Position;
 
-use super::{Color, DeltaPosition};
+use super::DeltaPosition;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Behavior<'a> {
@@ -562,82 +562,5 @@ impl<'a> Behavior<'a> {
         }
 
         Behavior::End
-    }
-
-    fn reflect_turn_vector(position: &DeltaPosition, turn: Color) -> DeltaPosition {
-        if turn == Color::Black {
-            return (-position.0, -position.1);
-        } else {
-            return position.clone();
-        }
-    }
-
-    fn reflect_abs_vector(position: &Position, turn: Color) -> Position {
-        if turn == Color::Black {
-            return (7 - position.0, 7 - position.1);
-        } else {
-            return position.clone();
-        }
-    }
-
-    pub fn reflect_turn(&'a self, turn: Color) -> Behavior<'a> {
-        match self {
-            Behavior::Bound(delta) => Behavior::Bound(Behavior::reflect_turn_vector(delta, turn)),
-            Behavior::Edge(delta) => Behavior::Edge(Behavior::reflect_turn_vector(delta, turn)),
-            Behavior::Corner(delta) => Behavior::Corner(Behavior::reflect_turn_vector(delta, turn)),
-            Behavior::EdgeTop(delta) => {
-                Behavior::EdgeTop(Behavior::reflect_turn_vector(delta, turn))
-            }
-            Behavior::EdgeBottom(delta) => {
-                Behavior::EdgeBottom(Behavior::reflect_turn_vector(delta, turn))
-            }
-            Behavior::EdgeLeft(delta) => {
-                Behavior::EdgeLeft(Behavior::reflect_turn_vector(delta, turn))
-            }
-            Behavior::EdgeRight(delta) => {
-                Behavior::EdgeRight(Behavior::reflect_turn_vector(delta, turn))
-            }
-            Behavior::CornerTopLeft(delta) => {
-                Behavior::CornerTopLeft(Behavior::reflect_turn_vector(delta, turn))
-            }
-            Behavior::CornerTopRight(delta) => {
-                Behavior::CornerTopLeft(Behavior::reflect_turn_vector(delta, turn))
-            }
-            Behavior::CornerBottomLeft(delta) => {
-                Behavior::CornerBottomLeft(Behavior::reflect_turn_vector(delta, turn))
-            }
-            Behavior::CornerBottomRight(delta) => {
-                Behavior::CornerBottomRight(Behavior::reflect_turn_vector(delta, turn))
-            }
-            Behavior::Enemy(delta) => Behavior::Enemy(Behavior::reflect_turn_vector(delta, turn)),
-            Behavior::Friendly(delta) => {
-                Behavior::Friendly(Behavior::reflect_turn_vector(delta, turn))
-            }
-            Behavior::Danger(delta) => Behavior::Danger(Behavior::reflect_turn_vector(delta, turn)),
-            Behavior::Take(delta) => Behavior::Take(Behavior::reflect_turn_vector(delta, turn)),
-            Behavior::Jump(delta) => Behavior::Jump(Behavior::reflect_turn_vector(delta, turn)),
-            Behavior::TakeMove(delta) => {
-                Behavior::TakeMove(Behavior::reflect_turn_vector(delta, turn))
-            }
-            Behavior::Move(delta) => Behavior::Move(Behavior::reflect_turn_vector(delta, turn)),
-            Behavior::Catch(delta) => Behavior::Catch(Behavior::reflect_turn_vector(delta, turn)),
-            Behavior::Observe(delta) => {
-                Behavior::Observe(Behavior::reflect_turn_vector(delta, turn))
-            }
-            Behavior::Peek(delta) => Behavior::Peek(Behavior::reflect_turn_vector(delta, turn)),
-            Behavior::Absoulte(coord) => Behavior::Absoulte(Behavior::reflect_abs_vector(coord, turn)),
-            Behavior::AbsoulteX(x) => Behavior::AbsoulteX(Behavior::reflect_abs_vector(&(*x, 0), turn).0),
-            Behavior::AbsoulteY(y) => Behavior::AbsoulteY(Behavior::reflect_abs_vector(&(0, *y), turn).1),
-            Behavior::PieceOn((piece, delta)) => {
-                Behavior::PieceOn((piece, Behavior::reflect_turn_vector(delta, turn)))
-            }
-            Behavior::PlaceMove((piece, delta)) => {
-                Behavior::PlaceMove((piece, Behavior::reflect_turn_vector(delta, turn)))
-            }
-            Behavior::PlaceStay((piece, delta)) => {
-                Behavior::PlaceStay((piece, Behavior::reflect_turn_vector(delta, turn)))
-            }
-            _ => self.clone(),
-        }
     }
 }
